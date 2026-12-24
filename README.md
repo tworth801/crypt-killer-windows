@@ -1,6 +1,6 @@
 # Crypt Killer (arcade) for Windows
 
-Play the original 1995 arcade version of Crypt Killer on a Windows PC, with controllers or a mouse, in up to 4K.
+**A native Windows program that runs the original arcade game Crypt Killer (Konami, 1995) by emulating its arcade board, the Konami GQ420.** The board was reimplemented for this one game, with widescreen, resolutions up to 4K, an enhanced picture and modern controllers. It is not a static recompilation: the original game code runs from your own files.
 
 **No game files are included.** You need your own `cryptklr.zip` (ROM) and `420uaa04.chd` (CHD). Please do not ask for them here.
 
