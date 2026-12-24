@@ -14,7 +14,7 @@ Play the original 1995 arcade version of Crypt Killer on a Windows PC, with cont
 
 Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
-**New in 1.2:** works with [RecompLauncher](#recomplauncher). Nothing changes if you start the game yourself. To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+**New in 1.2:** PlayStation, Nintendo and many other controllers work, not only Xbox. Y (Triangle) opens the settings menu, so you no longer need a keyboard. The game also works with [RecompLauncher](#recomplauncher). To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
 
 **New in 1.1:** frames can run in step with your monitor for steadier motion (F1 menu, "Match screen refresh"), and drawing takes much less processor time.
 
@@ -48,7 +48,7 @@ Left: the original arcade picture. Right: widescreen with the enhanced picture.
 
 **Controls**
 - 1 to 3 players
-- Xbox controllers (XInput), with rumble and adjustable crosshair speed
+- Xbox, PlayStation, Nintendo Switch Pro and many other controllers, with rumble and adjustable crosshair speed
 - Fully playable with a mouse
 - Optional crosshair
 
@@ -85,23 +85,25 @@ Without them, everything is in the same folder as `CryptKiller.exe`.
 
 ## Controls
 
-| | Xbox controller | Mouse and keyboard |
-|---|---|---|
-| Aim | Left or right stick | Mouse |
-| Shoot | Right trigger or A | Left mouse button |
-| Reload | Left trigger, B or X | Right mouse button |
-| Start | Menu button | 1 (player 2: 2, player 3: 3) |
-| Insert coin | View button | 5 (player 2: 6, player 3: 7) |
-| Settings | – | F1 or Esc |
-| Full screen | – | F11 or Alt+Enter |
-| Cabinet test menu | – | F2 |
+| | Xbox | PlayStation | Mouse and keyboard |
+|---|---|---|---|
+| Aim | Left or right stick | Left or right stick | Mouse |
+| Shoot | Right trigger or A | R2 or Cross | Left mouse button |
+| Reload | Left trigger, B or X | L2, Circle or Square | Right mouse button |
+| Start | Menu button | Options | 1 (player 2: 2, player 3: 3) |
+| Insert coin | View button | Create or Share | 5 (player 2: 6, player 3: 7) |
+| Settings | Y | Triangle | F1 or Esc |
+| Full screen | – | – | F11 or Alt+Enter |
+| Cabinet test menu | – | – | F2 |
+
+On other controllers the buttons are in the same places. On a Switch Pro controller, for example, the top button (X) opens the settings and the bottom button (B) shoots.
 
 ## FAQ: the F1 menu
 
 ![The settings menu](screenshots/menu.jpg)
 
 **How do I open the menu?**
-Press F1 or Esc. The game pauses while the menu is open. Press the same key again, or choose **Resume**, to continue.
+Press F1 or Esc, or Y (Triangle) on a controller. The game pauses while the menu is open. Press the same key again, or choose **Resume**, to continue.
 
 **How do I change something?**
 - Mouse: click a line to change it. The right button goes back one step.
@@ -188,6 +190,9 @@ Choose a higher resolution. The first two options show mostly while the camera m
 **The game is slow.**
 Choose a lower resolution, or set Fog to Smooth.
 
+**My controller does nothing.**
+Most controllers work right away. For an unusual one, put a [gamecontrollerdb.txt](https://github.com/mdqinc/SDL_GameControllerDB) in the same folder as `CryptKiller.exe`.
+
 **How do I reload?**
 Left trigger, B or X on a controller, or the right mouse button.
 
@@ -201,7 +206,7 @@ Close the program and delete `cryptkiller.ini` and `cryptkiller.eep`.
 
 ## Building from source
 
-All source code is in this repository. No game files are needed to build it.
+All source code is in this repository, except [SDL3](https://github.com/libsdl-org/SDL) (for the controllers). CMake downloads version 3.4.22 of that and checks it. No game files are needed to build it.
 
 You need CMake 3.16 or newer and MinGW-w64 GCC 13 or newer.
 
@@ -227,7 +232,7 @@ cmake --build build --target release_zip
 
 | Folder | What is in it |
 |---|---|
-| `src` | The program: arcade board, processor, graphics, sound, Direct3D 11 renderer and F1 menu |
+| `src` | The program: arcade board, processor, graphics, sound, controllers, Direct3D 11 renderer and F1 menu |
 | `third_party` | Open-source parts by others, see `LICENSES.txt` |
 | `res`, `tools` | The program icon and the script that draws it |
 
@@ -244,4 +249,4 @@ cmake --build build --target release_zip
 
 Crypt Killer is a game by Konami (1995). The game and its name belong to their owners. This is an unofficial project, not made or endorsed by Konami. The program icon is original artwork.
 
-This program uses parts of MAME, Musashi, libchdr, Zstandard, LZMA SDK, miniz and dr_flac. Their licenses are in [`LICENSES.txt`](LICENSES.txt), also inside the zip.
+This program uses SDL3 and parts of MAME, Musashi, libchdr, Zstandard, LZMA SDK, miniz and dr_flac. Their licenses are in [`LICENSES.txt`](LICENSES.txt), also inside the zip.

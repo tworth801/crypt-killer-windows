@@ -8,7 +8,8 @@ FEATURES
 - Resolutions from the original up to 3840 x 2160 (4K), window or full screen
 - Optional widescreen without stretching
 - Optional enhanced picture: steady textures, stable 3D, nicer fog
-- 1 to 3 players with Xbox controllers (rumble included), or play by mouse
+- 1 to 3 players with Xbox, PlayStation, Nintendo Switch Pro and many other
+  controllers (rumble included), or play by mouse
 - Settings menu in the game (F1): Free Play, difficulty, lives, blood and more
 
 INSTALLING
@@ -21,15 +22,19 @@ INSTALLING
 
 The first screen is the start-up test of the arcade cabinet. That is normal.
 
-CONTROLS           Xbox controller            Mouse and keyboard
+CONTROLS           Controller (Xbox)            Mouse and keyboard
 Aim                left or right stick        mouse
 Shoot              right trigger or A         left mouse button
 Reload             left trigger, B or X       right mouse button
 Start              Menu button                1 (player 2: 2, player 3: 3)
 Insert coin        View button                5 (player 2: 6, player 3: 7)
-Settings           -                          F1 or Esc
+Settings           Y                          F1 or Esc
 Full screen        -                          F11 or Alt+Enter
 Cabinet test menu  -                          F2
+
+PlayStation: R2 or Cross = shoot, L2, Circle or Square = reload, Options =
+start, Create or Share = coin, Triangle = settings. On other controllers the
+buttons are in the same places.
 
 The first controller is player 1, the second player 2, the third player 3.
 The mouse is player 1 too; you can change that in the F1 menu.
