@@ -1,0 +1,192 @@
+# Crypt Killer (arcade) for Windows
+
+Play the original 1995 arcade version of Crypt Killer on a Windows PC, with controllers or a mouse, in up to 4K.
+
+**No game files are included.** You need your own `cryptklr.zip` (ROM) and `420uaa04.chd` (CHD). Please do not ask for them here.
+
+![River stage in widescreen](screenshots/river.jpg)
+
+**Contents:** [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Installing](#installing) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems)
+
+## Download
+
+Download [`CryptKiller-1.0.zip`](CryptKiller-1.0.zip) from this repository.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Forest](screenshots/forest.jpg) | ![Mine](screenshots/mine.jpg) |
+| ![Egypt](screenshots/egypt.jpg) | ![Ice cave](screenshots/ice-cave.jpg) |
+
+Left: the original arcade picture. Right: widescreen with the enhanced picture.
+
+![Comparison](screenshots/comparison.jpg)
+
+## Features
+
+**Faithful to the arcade**
+- The original game code runs on an emulated arcade board. This is the arcade version, not a console port.
+- Music, sound effects and the cabinet's reverb chip, with adjustable reverb strength
+- The cabinet's own test menu is still there (F2)
+
+**Picture**
+- Resolutions from the original up to 3840 × 2160 (4K), in a window or full screen
+- Optional widescreen that shows more of the world on both sides. Nothing is stretched, and you can aim and hit enemies there.
+- Optional enhanced picture, each part with its own switch:
+  - **Steady textures:** walls and floors no longer warp when you move
+  - **Stable 3D:** edges no longer jitter
+  - **Fog:** Original, Smooth, or Atmospheric with drifting haze
+- Everything can be switched off for the original arcade look
+- The enhanced picture does not change aiming, hits, speed or sound
+
+**Controls**
+- 1 to 3 players
+- Xbox controllers (XInput), with rumble and adjustable crosshair speed
+- Fully playable with a mouse
+- Optional crosshair
+
+**Settings menu in the game (F1)**
+- Free Play, difficulty, lives, blood, demo sound, stages, number of players
+- Picture, controls, volume and reverb
+- Faster start-up test
+- All settings are saved
+
+## Installing
+
+1. Make a folder, for example `C:\Games\CryptKiller`.
+2. Put everything from the zip in it.
+3. Add your own `cryptklr.zip` and `420uaa04.chd`. Do not unpack them.
+4. Double-click `CryptKiller.exe`.
+
+The first screen is the start-up test of the arcade cabinet. That is normal.
+
+Windows may show "Windows protected your PC", because the program has no digital signature. Choose **More info**, then **Run anyway**.
+
+## Controls
+
+| | Xbox controller | Mouse and keyboard |
+|---|---|---|
+| Aim | Left or right stick | Mouse |
+| Shoot | Right trigger or A | Left mouse button |
+| Reload | Left trigger, B or X | Right mouse button |
+| Start | Menu button | 1 (player 2: 2, player 3: 3) |
+| Insert coin | View button | 5 (player 2: 6, player 3: 7) |
+| Settings | – | F1 or Esc |
+| Full screen | – | F11 or Alt+Enter |
+| Cabinet test menu | – | F2 |
+
+## FAQ: the F1 menu
+
+![The settings menu](screenshots/menu.jpg)
+
+**How do I open the menu?**
+Press F1 or Esc. The game pauses while the menu is open. Press the same key again, or choose **Resume**, to continue.
+
+**How do I change something?**
+- Mouse: click a line to change it. The right button goes back one step.
+- Keyboard: arrow keys and Enter.
+- Controller, once the menu is open: left and right to change, A to select, B to close.
+
+Changes are saved when you close the menu.
+
+### Game
+
+| Setting | What it does |
+|---|---|
+| **Free Play** | On: press Start, no coins needed. Off: insert coins first, with 5 or the View button. |
+| **Difficulty** | 1 (easiest) to 8 (hardest). |
+| **Lives** | 1 to 5 lives per credit. |
+| **Blood** | Turns the blood on or off. |
+| **Demo sound** | Sound while nobody is playing: always, once every 4 times, or off. |
+| **Stages** | End after 6 stages, or Endless. Works after **Restart game**. |
+| **Number of players** | A cabinet for 2 or 3 players. Works after **Restart game**. |
+
+### Picture
+
+| Setting | What it does |
+|---|---|
+| **Widescreen** | Shows more of the world on the left and right, without stretching. Off is the original 4:3 picture. |
+| **Resolution** | How sharp the 3D scenery is drawn: original (240 lines), 480, 720, 1080, 1440 or 2160 lines (4K). |
+| **Full screen** | Full screen or a window. F11 does the same. |
+| **Enhanced picture** | Master switch for the three options below it. Off is the arcade picture. Needs a resolution higher than the original. |
+| **Steady textures** | Walls and floors no longer warp when the camera moves. |
+| **Stable 3D** | Edges of walls and trees no longer jitter. |
+| **Fog** | *Original*: one shade per surface, like the cabinet. *Smooth*: the same fog without hard steps. *Atmospheric*: smooth, with slowly drifting haze. |
+| **Picture at original resolution** | Sharp or smooth pixels. Only matters when Resolution is set to original. |
+
+### Controls
+
+| Setting | What it does |
+|---|---|
+| **Show crosshair** | Shows or hides the crosshair. |
+| **Mouse controls** | Which player uses the mouse: 1, 2, 3 or nobody. |
+| **Crosshair speed** | How fast the crosshair moves with a controller, 1 to 10. |
+| **Controller rumble** | Rumble when you shoot. |
+
+### Sound
+
+| Setting | What it does |
+|---|---|
+| **Volume** | 0% to 300%. |
+| **Reverb** | The soft echo of the cabinet's effects chip: Off, Normal, Strong or Extra strong. Normal is meant to match the cabinet. |
+
+### Other
+
+| Setting | What it does |
+|---|---|
+| **Fast start-up test** | Runs the cabinet's start-up test faster. |
+| **Cabinet factory settings** | Resets the game settings (the first table) and restarts the game. Select it twice to confirm. Picture, controls and sound stay as they are. |
+| **Restart game** | Restarts the arcade cabinet. |
+| **Resume** | Closes the menu. |
+| **Quit** | Closes the program. |
+
+**Which settings look most like the arcade cabinet?**
+Widescreen off, Enhanced picture off, Resolution original, Reverb normal.
+
+**Which settings look best on a modern screen?**
+Widescreen on, Resolution the same as your screen, Enhanced picture on.
+
+**Do the picture settings make the game easier or harder?**
+Aiming, hits and speed stay the same. With widescreen you do see more to the sides.
+
+## FAQ: problems
+
+**It says it cannot find a ROM file or the CHD.**
+Put `cryptklr.zip` and `420uaa04.chd` in the same folder as `CryptKiller.exe`, with exactly these names. Do not unpack the ZIP.
+
+**It says a file is damaged or a different version.**
+The program only works with this version of the arcade game (`cryptklr`).
+
+**I see a black screen with a list of codes and "OK".**
+That is the start-up test of the cabinet. Wait until it is done.
+
+**I turned on Enhanced picture but see no difference.**
+Choose a higher resolution. The first two options show mostly while the camera moves.
+
+**The game is slow.**
+Choose a lower resolution, or set Fog to Smooth.
+
+**How do I reload?**
+Left trigger, B or X on a controller, or the right mouse button.
+
+**How do I start with everything reset?**
+Close the program and delete `cryptkiller.ini` and `cryptkiller.eep`.
+
+## Requirements
+
+- Windows 10 or 11, 64-bit (tested on Windows 11)
+- A graphics card that supports Direct3D 11
+
+## Known limitations
+
+- Not every stage has been tested to the end yet.
+- Enemies are flat pictures, so the atmospheric haze covers the scenery but not them.
+- The enhanced picture needs a resolution higher than the original.
+- No online play.
+
+## Credits and licenses
+
+Crypt Killer is a game by Konami (1995). The game and its name belong to their owners. This is an unofficial project, not made or endorsed by Konami. The program icon is original artwork.
+
+This program uses parts of MAME, Musashi, libchdr, Zstandard, LZMA SDK, miniz and dr_flac. Their licenses are in `LICENSES.txt` inside the zip.
