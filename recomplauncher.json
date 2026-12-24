@@ -1,0 +1,222 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Crypt Killer",
+  "repo": "tworth801/crypt-killer-windows",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your arcade ROM set (cryptklr.zip)",
+      "help": "The zip with 420b03.27p, 420a01.2g and 420a02.3m. Don't unpack it.",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["zip"] }]
+    },
+    {
+      "id": "disk",
+      "label": "The game's hard disk image (420uaa04.chd)",
+      "help": "The CHD that goes with the cryptklr set, often in a folder of that name.",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["chd"] }]
+    }
+  ],
+  "start": {
+    "program": ["CryptKiller.exe"],
+    "args": ["--rom={input:game}", "--disk={input:disk}", "--data={data}"]
+  },
+  "config": [{ "id": "main", "format": "ini", "file": [{ "path": "{data}/cryptkiller.ini" }] }],
+  "saves": ["{data}/cryptkiller.eep", "{data}/cryptkiller.ini"],
+  "exit_codes": {
+    "20": "The ROM set is missing, damaged or another version. Pick your cryptklr.zip again on the game's page.",
+    "21": "The hard disk image is missing, damaged or another version. Pick your 420uaa04.chd again on the game's page.",
+    "22": "The graphics card couldn't be started. The game needs Direct3D 11."
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
+    "minimum": {
+      "os": "Windows 10 or 11, 64-bit (tested on Windows 11)",
+      "gpu": "A graphics card that supports Direct3D 11"
+    }
+  },
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "How sharp the 3D scenery is drawn.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Match my screen", "set": {"CryptKiller/Resolution": "-1"}},
+        {"label": "240 lines (original)", "set": {"CryptKiller/Resolution": "0"}},
+        {"label": "480 lines", "set": {"CryptKiller/Resolution": "1"}},
+        {"label": "720 lines", "set": {"CryptKiller/Resolution": "2"}},
+        {"label": "1080 lines", "set": {"CryptKiller/Resolution": "3"}},
+        {"label": "1440 lines", "set": {"CryptKiller/Resolution": "4"}},
+        {"label": "2160 lines (4K)", "set": {"CryptKiller/Resolution": "5"}}
+      ],
+      "defaults": {"CryptKiller/Resolution": "-1"}
+    },
+    {
+      "id": "widescreen",
+      "label": "Widescreen",
+      "help": "Shows more of the world on the left and right, without stretching.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Off (original 4:3)", "set": {"CryptKiller/Widescreen": "0"}},
+        {"label": "On", "set": {"CryptKiller/Widescreen": "1"}}
+      ],
+      "defaults": {"CryptKiller/Widescreen": "0"}
+    },
+    {
+      "id": "fullscreen",
+      "label": "Full Screen",
+      "help": "In Big Picture mode the game always starts full screen.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Fullscreen": "0"}},
+        {"label": "On", "set": {"CryptKiller/Fullscreen": "1"}}
+      ],
+      "defaults": {"CryptKiller/Fullscreen": "0"}
+    },
+    {
+      "id": "sync",
+      "label": "Match Screen Refresh",
+      "help": "Steadier motion on 60, 120 and 240 Hz screens. The game then runs at most 0.3% faster than the cabinet.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/ScreenSync": "0"}},
+        {"label": "On", "set": {"CryptKiller/ScreenSync": "1"}}
+      ],
+      "defaults": {"CryptKiller/ScreenSync": "1"}
+    },
+    {
+      "id": "enhanced",
+      "label": "Enhanced Picture",
+      "help": "Turns on the three options below. Needs a resolution above the original.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Off (arcade)", "set": {"CryptKiller/Enhanced": "0"}},
+        {"label": "On", "set": {"CryptKiller/Enhanced": "1"}}
+      ],
+      "defaults": {"CryptKiller/Enhanced": "0"}
+    },
+    {
+      "id": "textures",
+      "label": "Steady Textures",
+      "help": "Walls and floors no longer warp when the camera moves.",
+      "group": "Picture",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/SteadyTextures": "0"}},
+        {"label": "On", "set": {"CryptKiller/SteadyTextures": "1"}}
+      ],
+      "defaults": {"CryptKiller/SteadyTextures": "1"}
+    },
+    {
+      "id": "stable",
+      "label": "Stable 3D",
+      "help": "Edges of walls and trees no longer jitter.",
+      "group": "Picture",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Stable3D": "0"}},
+        {"label": "On", "set": {"CryptKiller/Stable3D": "1"}}
+      ],
+      "defaults": {"CryptKiller/Stable3D": "1"}
+    },
+    {
+      "id": "fog",
+      "label": "Fog",
+      "help": "Smooth has no hard steps. Atmospheric adds slowly drifting haze.",
+      "group": "Picture",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Original", "set": {"CryptKiller/Fog": "0"}},
+        {"label": "Smooth", "set": {"CryptKiller/Fog": "1"}},
+        {"label": "Atmospheric", "set": {"CryptKiller/Fog": "2"}}
+      ],
+      "defaults": {"CryptKiller/Fog": "2"}
+    },
+    {
+      "id": "pixels",
+      "label": "Picture at Original Resolution",
+      "help": "Only matters when Resolution is set to original.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Sharp", "set": {"CryptKiller/SmoothScaling": "0"}},
+        {"label": "Smooth", "set": {"CryptKiller/SmoothScaling": "1"}}
+      ],
+      "defaults": {"CryptKiller/SmoothScaling": "0"}
+    },
+    {
+      "id": "crosshair",
+      "label": "Show Crosshair",
+      "group": "Controls",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Crosshair": "0"}},
+        {"label": "On", "set": {"CryptKiller/Crosshair": "1"}}
+      ],
+      "defaults": {"CryptKiller/Crosshair": "1"}
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse Controls",
+      "group": "Controls",
+      "choices": [
+        {"label": "Nobody (off)", "set": {"CryptKiller/MousePlayer": "0"}},
+        {"label": "Player 1", "set": {"CryptKiller/MousePlayer": "1"}},
+        {"label": "Player 2", "set": {"CryptKiller/MousePlayer": "2"}},
+        {"label": "Player 3", "set": {"CryptKiller/MousePlayer": "3"}}
+      ],
+      "defaults": {"CryptKiller/MousePlayer": "1"}
+    },
+    {
+      "id": "speed",
+      "label": "Crosshair Speed",
+      "help": "How fast the crosshair moves with a controller.",
+      "group": "Controls",
+      "slider": {"key": "CryptKiller/CrosshairSpeed", "min": 1, "max": 10, "step": 1, "format": "%g"},
+      "defaults": {"CryptKiller/CrosshairSpeed": "5"}
+    },
+    {
+      "id": "rumble",
+      "label": "Controller Rumble",
+      "help": "Rumbles when you shoot.",
+      "group": "Controls",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Rumble": "0"}},
+        {"label": "On", "set": {"CryptKiller/Rumble": "1"}}
+      ],
+      "defaults": {"CryptKiller/Rumble": "1"}
+    },
+    {
+      "id": "volume",
+      "label": "Volume (%)",
+      "group": "Sound",
+      "slider": {"key": "CryptKiller/Volume", "min": 0, "max": 300, "step": 25, "format": "%g"},
+      "defaults": {"CryptKiller/Volume": "150"}
+    },
+    {
+      "id": "reverb",
+      "label": "Reverb",
+      "help": "The soft echo of the cabinet's effects chip.",
+      "group": "Sound",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Reverb": "0"}},
+        {"label": "Normal (like the cabinet)", "set": {"CryptKiller/Reverb": "1"}},
+        {"label": "Strong", "set": {"CryptKiller/Reverb": "2"}},
+        {"label": "Extra strong", "set": {"CryptKiller/Reverb": "3"}}
+      ],
+      "defaults": {"CryptKiller/Reverb": "1"}
+    },
+    {
+      "id": "fastboot",
+      "label": "Fast Start-up Test",
+      "help": "Runs the cabinet's start-up test faster.",
+      "group": "Other",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/FastBoot": "0"}},
+        {"label": "On", "set": {"CryptKiller/FastBoot": "1"}}
+      ],
+      "defaults": {"CryptKiller/FastBoot": "1"}
+    }
+  ]
+}
