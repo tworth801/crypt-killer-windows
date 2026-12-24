@@ -1,7 +1,7 @@
 # Windows: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw64.cmake && cmake --build build
 # (or a native MinGW-w64 GCC 13+ on Windows, without the toolchain file)
 cmake_minimum_required(VERSION 3.16)
-project(CryptKiller C CXX)
+project(CryptKiller VERSION 1.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -30,6 +30,16 @@ if(WIN32)
   target_include_directories(CryptKiller PRIVATE third_party ${C}/include ${C}/src ${C}/deps/miniz-3.1.2 ${C}/deps/lzma-26.02/include ${C}/deps/zstd-1.6.0)
   target_link_options(CryptKiller PRIVATE -municode -static -s)
   target_link_libraries(CryptKiller PRIVATE board d3d11 dxgi d3dcompiler_47 winmm gdi32 uuid)
+  # The release: cmake --build build --target release_zip
+  set(ZIP ${CMAKE_BINARY_DIR}/CryptKiller-${PROJECT_VERSION}-Windows-x64.zip)
+  set(IN_ZIP CryptKiller.exe README.txt LICENSES.txt recomplauncher.json)
+  set(S ${CMAKE_SOURCE_DIR})
+  add_custom_target(release_zip
+    COMMAND ${CMAKE_COMMAND} -E rm -rf release ${ZIP}
+    COMMAND ${CMAKE_COMMAND} -E make_directory release
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:CryptKiller> ${S}/README.txt ${S}/LICENSES.txt ${S}/recomplauncher.json release
+    COMMAND ${CMAKE_COMMAND} -E chdir release ${CMAKE_COMMAND} -E tar cf ${ZIP} --format=zip ${IN_ZIP}
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR} DEPENDS CryptKiller VERBATIM)
 else()
   add_executable(headless src/headless.cpp)
   target_link_libraries(headless PRIVATE board m)
