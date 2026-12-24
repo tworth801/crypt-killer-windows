@@ -4,15 +4,19 @@ Play the original 1995 arcade version of Crypt Killer on a Windows PC, with cont
 
 **No game files are included.** You need your own `cryptklr.zip` (ROM) and `420uaa04.chd` (CHD). Please do not ask for them here.
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 ![River stage in widescreen](screenshots/river.jpg)
 
-**Contents:** [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Installing](#installing) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems) · [Building from source](#building-from-source)
+**Contents:** [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Installing](#installing) · [RecompLauncher](#recomplauncher) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems) · [Building from source](#building-from-source)
 
 ## Download
 
-Download `CryptKiller-1.1.zip` from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
+Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
-**New in 1.1:** frames can run in step with your monitor for steadier motion (F1 menu, "Match screen refresh"), and drawing takes much less processor time. To update from 1.0, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+**New in 1.2:** works with [RecompLauncher](#recomplauncher). Nothing changes if you start the game yourself. To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+
+**New in 1.1:** frames can run in step with your monitor for steadier motion (F1 menu, "Match screen refresh"), and drawing takes much less processor time.
 
 ## Screenshots
 
@@ -64,6 +68,20 @@ Left: the original arcade picture. Right: widescreen with the enhanced picture.
 The first screen is the start-up test of the arcade cabinet. That is normal.
 
 Windows may show "Windows protected your PC", because the program has no digital signature. Choose **More info**, then **Run anyway**.
+
+## RecompLauncher
+
+From version 1.2, the zip contains a `recomplauncher.json`. A launcher that reads this file asks for your `cryptklr.zip` and `420uaa04.chd`, starts the game with them, shows the settings on the game's page and backs up your settings. The launcher then keeps the settings in its own data folder (`recompdata`), not next to the program.
+
+You can use the same options yourself, for example in a shortcut:
+
+| Option | What it does |
+|---|---|
+| `--rom=<file>` | Use this `cryptklr.zip` |
+| `--disk=<file>` | Use this `420uaa04.chd` |
+| `--data=<folder>` | Keep `cryptkiller.ini` and `cryptkiller.eep` in this folder |
+
+Without them, everything is in the same folder as `CryptKiller.exe`.
 
 ## Controls
 
@@ -201,7 +219,11 @@ cmake -S . -B build -G "MinGW Makefiles"
 cmake --build build
 ```
 
-The result is `build/CryptKiller.exe`.
+The result is `build/CryptKiller.exe`. To make the release zip, with `recomplauncher.json` in it:
+
+```
+cmake --build build --target release_zip
+```
 
 | Folder | What is in it |
 |---|---|
