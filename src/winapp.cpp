@@ -1,11 +1,11 @@
-// Windows program: window, native Xbox controllers (XInput), mouse, keyboard, sound and the F1 settings menu.
+// Windows program: window, controllers, mouse, keyboard, sound and the F1 settings menu.
 #include "render.h"
 #include "media.h"
 #include "settings.h"
 #include "sound.h"
+#include "pads.h"
 #include <windowsx.h>
 #include <mmsystem.h>
-#include <xinput.h>
 #include <algorithm>
 #include <cmath>
 static HWND wnd; static bool quit, active = true, booting, menu, menu_dirty, full, want_restart; static std::wstring dir, data, ini;   // dir: the program and the game files; data: what the program writes
@@ -49,24 +49,19 @@ static double sync_rate(int &every) {                     // screen refreshes pe
 }
 
 // ---- controllers ----
-typedef DWORD(WINAPI *GetState)(DWORD, XINPUT_STATE *); typedef DWORD(WINAPI *SetState)(DWORD, XINPUT_VIBRATION *);
-static GetState xget; static SetState xset;
-static struct Pad { bool on; int player = -1; XINPUT_GAMEPAD g, old; int buzz; } pads[4];
+static struct Pad { bool on; int player = -1; XINPUT_GAMEPAD g, old; } pads[PADS];
 static struct Aim { float x = .5f, y = .5f; bool seen; int idle; } aim[3];
 static bool ms_left, ms_right, ms_left_hit, ms_right_hit, keys[256];
-static void pads_open() { HMODULE m = nullptr; for (auto n : { L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll" }) if (!m) m = LoadLibraryW(n); if (m) { xget = (GetState)(void *)GetProcAddress(m, "XInputGetState"); xset = (SetState)(void *)GetProcAddress(m, "XInputSetState"); } }
 static void pads_poll() {
-    static int tick; tick++; if (!xget) return;
-    for (int i = 0; i < 4; i++) { Pad &p = pads[i]; if (!p.on && tick % 32 != i * 8 && tick > 1) continue;      // asking for absent pads is slow
-        XINPUT_STATE s{}; bool on = xget(i, &s) == ERROR_SUCCESS; p.old = p.on ? p.g : s.Gamepad; p.g = s.Gamepad;
+    for (int i = 0; i < PADS; i++) { Pad &p = pads[i]; XINPUT_GAMEPAD g; bool on = pads_get(i, g); p.old = p.on ? p.g : g; p.g = g;
         if (on && !p.on) { bool used[3] = {}; for (auto &o : pads) if (o.on && o.player >= 0 && o.player < 3) used[o.player] = true;
             if (p.player < 0 || p.player > 2 || used[p.player]) { p.player = 3; for (int k = 2; k >= 0; k--) if (!used[k]) p.player = k; }
             if (p.player < 3) { note = L"Controller connected: player " + std::to_wstring(p.player + 1); note_ticks = 180; } }
         if (!on && p.on) { note = L"Controller disconnected"; note_ticks = 180; }
         p.on = on; }
 }
-static void buzz(int player) { if (!opt.rumble.value || !xset) return; for (int i = 0; i < 4; i++) if (pads[i].on && pads[i].player == player) { XINPUT_VIBRATION v{ 26000, 14000 }; xset(i, &v); pads[i].buzz = 6; } }
-static void buzz_stop(bool now) { if (xset) for (int i = 0; i < 4; i++) if (pads[i].buzz && (now || !--pads[i].buzz)) { pads[i].buzz = 0; XINPUT_VIBRATION v{ 0, 0 }; if (pads[i].on) xset(i, &v); } }
+static void buzz(int player) { if (opt.rumble.value) for (int i = 0; i < PADS; i++) if (pads[i].on && pads[i].player == player) pads_rumble(i, 26000, 14000, 100); }
+static void buzz_stop() { for (int i = 0; i < PADS; i++) if (pads[i].on) pads_rumble(i, 0, 0, 0); }
 static float axis(SHORT v, SHORT w, float &y) { float x = v / 32767.f; y = w / 32767.f; float m = std::hypot(x, y); if (m < .16f) { x = y = 0; return 0; } float k = std::pow(std::min(1.f, (m - .16f) / .8f), 1.7f) / m; x *= k; y *= k; return x; }
 
 static RECT game_rect() { int w = client_w, h = client_h; if (w * 3 > h * 4) w = h * 4 / 3; else h = w * 3 / 4; RECT r{ (client_w - w) / 2, (client_h - h) / 2, 0, 0 }; r.right = r.left + w; r.bottom = r.top + h; return r; }
@@ -138,26 +133,26 @@ static void draw_panel(bool is_menu, const std::wstring &text) {
     if (!is_menu) put({ m, 0, W - m, H }, text, mid, RGB(240, 240, 240), DT_CENTER);
     else { box({ 0, 0, W, (int)(4 * k) }, RGB(200, 40, 32)); put({ m, (int)(8 * k), W - m, row_top }, L"Settings", big, RGB(255, 255, 255), DT_LEFT);
         for (int i = 0; i < ITEMS; i++) { RECT r{ m / 2, row_top + i * row_h, W - m / 2, row_top + (i + 1) * row_h }; if (i == sel) box(r, RGB(150, 32, 28)); r.left = m; r.right = W - m; std::wstring v = value(i); put(r, NAMES[i], i == sel ? bold : mid, i == sel ? RGB(255, 255, 255) : i >= PERSP && i <= FOG && !opt.enh.value ? RGB(110, 114, 126) : RGB(205, 208, 216), DT_LEFT); if (!v.empty()) put(r, (i == sel && i < FACTORY ? L"‹  " + v + L"  ›" : v), i == sel ? bold : mid, i == sel ? RGB(255, 255, 255) : i >= PERSP && i <= FOG && !opt.enh.value ? RGB(130, 112, 70) : RGB(255, 200, 90), DT_RIGHT); }
-        int y = row_top + ITEMS * row_h + (int)(4 * k), l = (int)(22 * k); put({ m, y, W - m, y + l }, sel == STAGES || sel == PLAYERS ? L"This change takes effect after \"Restart game\"." : L"Controller: left/right changes, A selects, B closes.  Mouse: click to change.  Keyboard: arrows and Enter.", small_, sel == STAGES || sel == PLAYERS ? RGB(255, 200, 90) : RGB(150, 155, 168), DT_LEFT);
+        int y = row_top + ITEMS * row_h + (int)(4 * k), l = (int)(22 * k); put({ m, y, W - m, y + l }, sel == STAGES || sel == PLAYERS ? L"This change takes effect after \"Restart game\"." : L"Controller: left/right changes, A selects, Y opens and closes.  Mouse: click to change.  Keyboard: arrows and Enter.", small_, sel == STAGES || sel == PLAYERS ? RGB(255, 200, 90) : RGB(150, 155, 168), DT_LEFT);
         put({ m, y + l, W - m, y + 2 * l }, L"In game: 1/2/3 = start, 5/6/7 = coin, left mouse = shoot, right mouse = reload, F11 = full screen.", small_, RGB(150, 155, 168), DT_LEFT); }
     GdiFlush(); panel_px.assign((u32 *)bits, (u32 *)bits + W * H);
     for (auto &p : panel_px) { u32 a = (p & 0xffffff) == 0x12141c ? 232 : 255; p = (((p & 0xff00ff) * a >> 8) & 0xff00ff) | (((p & 0xff00) * a >> 8) & 0xff00) | a << 24; }
     SelectObject(dc, of); for (HFONT f : { big, mid, bold, small_ }) DeleteObject(f); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
 }
 static int row_at(int x, int y) { if (x < panel.left || x >= panel.right || y < panel.top + row_top) return -1; int r = (y - panel.top - row_top) / std::max(1, row_h); return r < ITEMS ? r : -1; }
-static void menu_open() { menu = menu_dirty = true; sel = 0; factory_sure = false; memset(keys, 0, sizeof keys); buzz_stop(true); }
+static void menu_open() { menu = menu_dirty = true; sel = 0; factory_sure = false; memset(keys, 0, sizeof keys); buzz_stop(); }
 static void menu_pads() {
     static int hold; int b = 0, nb = 0; for (auto &p : pads) if (p.on) { auto bits = [](const XINPUT_GAMEPAD &g) { int w = g.wButtons; if (g.sThumbLY > 18000) w |= XINPUT_GAMEPAD_DPAD_UP; if (g.sThumbLY < -18000) w |= XINPUT_GAMEPAD_DPAD_DOWN; if (g.sThumbLX < -18000) w |= XINPUT_GAMEPAD_DPAD_LEFT; if (g.sThumbLX > 18000) w |= XINPUT_GAMEPAD_DPAD_RIGHT; return w; }; int c = bits(p.g); b |= c; nb |= c & ~bits(p.old); }
     int dirs = b & 15; hold = dirs ? hold + 1 : 0; if (hold > 24 && hold % 6 == 0) nb |= dirs;
     if (nb & XINPUT_GAMEPAD_DPAD_UP) sel = (sel + ITEMS - 1) % ITEMS, menu_dirty = true; if (nb & XINPUT_GAMEPAD_DPAD_DOWN) sel = (sel + 1) % ITEMS, menu_dirty = true;
-    if (nb & XINPUT_GAMEPAD_DPAD_LEFT) change(sel, -1, false); else if (nb & XINPUT_GAMEPAD_DPAD_RIGHT) change(sel, 1, false); else if (nb & XINPUT_GAMEPAD_A) change(sel, 1, true); else if (nb & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) close_menu();
+    if (nb & XINPUT_GAMEPAD_DPAD_LEFT) change(sel, -1, false); else if (nb & XINPUT_GAMEPAD_DPAD_RIGHT) change(sel, 1, false); else if (nb & XINPUT_GAMEPAD_A) change(sel, 1, true); else if (nb & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_START)) close_menu();
 }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l);
     switch (m) {
     case WM_CLOSE: quit = true; return 0; case WM_ERASEBKGND: return 1; case WM_PAINT: ValidateRect(h, nullptr); return 0;
     case WM_SIZE: if (w != SIZE_MINIMIZED) { client_w = LOWORD(l); client_h = HIWORD(l); render_resize(client_w, client_h); menu_dirty = true; } return 0;
-    case WM_ACTIVATE: active = LOWORD(w) != WA_INACTIVE; if (!active) { memset(keys, 0, sizeof keys); ms_left = ms_right = false; buzz_stop(true); } return 0;
+    case WM_ACTIVATE: active = LOWORD(w) != WA_INACTIVE; if (!active) { memset(keys, 0, sizeof keys); ms_left = ms_right = false; buzz_stop(); } return 0;
     case WM_GETMINMAXINFO: ((MINMAXINFO *)l)->ptMinTrackSize = { 480, 400 }; return 0;
     case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT) { SetCursor(menu || !opt.mouse.value ? LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW) : nullptr); return TRUE; } break;
     case WM_SYSKEYDOWN: if (w == VK_RETURN) { if (!(l & (1 << 30))) set_full(!full); return 0; } if (w == VK_F10) return 0; break;
@@ -196,15 +191,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     eeprom_load((data + L"cryptkiller.eep").c_str());
     WNDCLASSW wc{}; wc.style = CS_DBLCLKS; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"CryptKiller"; wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); RegisterClassW(&wc);
     opt.wide.value = opt.wide.value != 0; int ch = std::max(480, sh * 3 / 4), cw = opt.wide.value ? ch * 16 / 9 : ch * 4 / 3; RECT r{ 0, 0, cw, ch }; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); int ww = r.right - r.left, wh = r.bottom - r.top;
-    wnd = CreateWindowW(L"CryptKiller", L"Crypt Killer – F1 for settings", WS_OVERLAPPEDWINDOW, std::max(0, (sw - ww) / 2), std::max(0, (sh - wh) / 2), ww, wh, nullptr, nullptr, inst, nullptr); if (!wnd) return fail(L"Could not create the window."); ShowWindow(wnd, SW_SHOW); GetClientRect(wnd, &r); client_w = r.right; client_h = r.bottom;
+    wnd = CreateWindowW(L"CryptKiller", L"Crypt Killer – F1 or controller Y for settings", WS_OVERLAPPEDWINDOW, std::max(0, (sw - ww) / 2), std::max(0, (sh - wh) / 2), ww, wh, nullptr, nullptr, inst, nullptr); if (!wnd) return fail(L"Could not create the window."); ShowWindow(wnd, SW_SHOW); GetClientRect(wnd, &r); client_w = r.right; client_h = r.bottom;
     std::string e; if (!render_init(wnd, e)) return fail(L"Could not start the graphics card: " + std::wstring(e.begin(), e.end()), 22);
-    render_resize(client_w, client_h); if (int was = opt.full.value; was || env(L"RECOMPLAUNCHER_MODE") == L"bigpicture") { opt.full.value = 0; set_full(true); opt.full.value = was; } set_res(opt.res.value); gpu_set_wide(opt.wide.value); opt.reverb.value = std::clamp(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; apply_graphics(); pads_open(); sound_open(); timeBeginPeriod(1); restart();
+    render_resize(client_w, client_h); if (int was = opt.full.value; was || env(L"RECOMPLAUNCHER_MODE") == L"bigpicture") { opt.full.value = 0; set_full(true); opt.full.value = was; } set_res(opt.res.value); gpu_set_wide(opt.wide.value); opt.reverb.value = std::clamp(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; apply_graphics(); pads_init(dir); sound_open(); timeBeginPeriod(1); restart();
     double next = now(); const double T = 1 / GAME_HZ; double last = next, debt = 0; int queue = 3; bool was_ui = false; std::wstring shown; int ret = 0;
     while (!quit) {
         MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } if (quit) break;
-        pads_poll(); if (menu) menu_pads(); if (want_restart) { want_restart = false; restart(); }
+        pads_poll(); if (menu) menu_pads(); else for (auto &p : pads) if (p.on && p.g.wButtons & ~p.old.wButtons & XINPUT_GAMEPAD_Y) { menu_open(); break; } if (want_restart) { want_restart = false; restart(); }
         int every = 0; const bool fast_boot = booting && opt.skip.value; double rate = opt.sync.value && !fast_boot && !IsIconic(wnd) ? sync_rate(every) : 0, step = rate ? 1 / rate : T;
-        if (!menu) { if (booting && opt.skip.value) { double t = now(); do { frame(); audio_out.clear(); } while (booting && now() - t < .014); } else { frame(); int &q = queue; if (rate) { static double fix; fix = std::clamp(fix + (q > 4 ? -.0002 : q < 3 ? .0002 : -fix * .02), -.004, .004); sound_stretch(GAME_HZ / rate * (1 + fix)); q = sound_frame(); } else { q = sound_frame(); step = T * (q > 4 ? 1.004 : q < 3 ? .996 : 1); } } buzz_stop(false); }
+        if (!menu) { if (booting && opt.skip.value) { double t = now(); do { frame(); audio_out.clear(); } while (booting && now() - t < .014); } else { frame(); int &q = queue; if (rate) { static double fix; fix = std::clamp(fix + (q > 4 ? -.0002 : q < 3 ? .0002 : -fix * .02), -.004, .004); sound_stretch(GAME_HZ / rate * (1 + fix)); q = sound_frame(); } else { q = sound_frame(); step = T * (q > 4 ? 1.004 : q < 3 ? .996 : 1); } } }
         else audio_out.clear();
         std::wstring text = booting ? L"The arcade cabinet is starting up and testing itself…" : note_ticks > 0 ? note : L""; if (note_ticks > 0) note_ticks--;
         bool ui = menu || !text.empty(), ch2 = false; if (ui && (menu ? menu_dirty : text != shown || menu_dirty || !was_ui)) { draw_panel(menu, text); ch2 = true; menu_dirty = false; shown = menu ? L"" : text; } was_ui = ui && !menu;
@@ -218,5 +213,5 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         last = now(); debt = 0; next += step; double t = now(); if (t > next + .1 || t < next - .1) next = t; while ((t = now()) < next) if (next - t > .002) Sleep(1); else YieldProcessor();
         if (IsIconic(wnd)) Sleep(10);
     }
-    buzz_stop(true); opts_save(); if (eeprom_dirty) eeprom_save((data + L"cryptkiller.eep").c_str()); if (wo.h) waveOutReset(wo.h); timeEndPeriod(1); return ret;
+    buzz_stop(); opts_save(); if (eeprom_dirty) eeprom_save((data + L"cryptkiller.eep").c_str()); if (wo.h) waveOutReset(wo.h); timeEndPeriod(1); pads_quit(); return ret;
 }
