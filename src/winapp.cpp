@@ -13,8 +13,8 @@ static int client_w, client_h; static WINDOWPLACEMENT place{ sizeof place };
 
 // ---- program settings (cryptkiller.ini) ----
 struct Opt { const wchar_t *key, *old; int value; };       // old: name used by the Dutch test versions
-static struct { Opt res{ L"Resolution", L"Resolutie", 0 }, full{ L"Fullscreen", L"VolledigScherm", 0 }, smooth{ L"SmoothScaling", L"Zacht", 0 }, cross{ L"Crosshair", L"Richtkruis", 1 }, speed{ L"CrosshairSpeed", L"Snelheid", 5 }, mouse{ L"MousePlayer", L"MuisSpeler", 1 }, rumble{ L"Rumble", L"Trillen", 1 }, volume{ L"Volume", nullptr, 150 }, reverb{ L"Reverb", L"Galm", 1 }, dips{ L"DipSwitches", nullptr, 0xfd }, skip{ L"FastBoot", L"SnelStarten", 1 }, wide{ L"Widescreen", L"Breedbeeld", 0 }, enh{ L"Enhanced", L"VerbeterdBeeld", 0 }, persp{ L"SteadyTextures", L"RustigeTexturen", 1 }, sub{ L"Stable3D", L"Stabiel3D", 1 }, fog{ L"Fog", L"Mist", 2 }; } opt;
-static Opt *const all_opts[] = { &opt.res, &opt.full, &opt.smooth, &opt.cross, &opt.speed, &opt.mouse, &opt.rumble, &opt.volume, &opt.reverb, &opt.dips, &opt.skip, &opt.wide, &opt.enh, &opt.persp, &opt.sub, &opt.fog };
+static struct { Opt res{ L"Resolution", L"Resolutie", 0 }, full{ L"Fullscreen", L"VolledigScherm", 0 }, smooth{ L"SmoothScaling", L"Zacht", 0 }, cross{ L"Crosshair", L"Richtkruis", 1 }, speed{ L"CrosshairSpeed", L"Snelheid", 5 }, mouse{ L"MousePlayer", L"MuisSpeler", 1 }, rumble{ L"Rumble", L"Trillen", 1 }, volume{ L"Volume", nullptr, 150 }, reverb{ L"Reverb", L"Galm", 1 }, dips{ L"DipSwitches", nullptr, 0xfd }, skip{ L"FastBoot", L"SnelStarten", 1 }, wide{ L"Widescreen", L"Breedbeeld", 0 }, enh{ L"Enhanced", L"VerbeterdBeeld", 0 }, persp{ L"SteadyTextures", L"RustigeTexturen", 1 }, sub{ L"Stable3D", L"Stabiel3D", 1 }, fog{ L"Fog", L"Mist", 2 }, sync{ L"ScreenSync", nullptr, 1 }; } opt;
+static Opt *const all_opts[] = { &opt.res, &opt.full, &opt.smooth, &opt.cross, &opt.speed, &opt.mouse, &opt.rumble, &opt.volume, &opt.reverb, &opt.dips, &opt.skip, &opt.wide, &opt.enh, &opt.persp, &opt.sub, &opt.fog, &opt.sync };
 static void opts_load() { for (auto *o : all_opts) { if (o->old) o->value = GetPrivateProfileIntW(L"CryptKiller", o->old, o->value, ini.c_str()); o->value = GetPrivateProfileIntW(L"CryptKiller", o->key, o->value, ini.c_str()); } }
 static bool opts_save() { bool ok = true; for (auto *o : all_opts) { if (o->old) WritePrivateProfileStringW(L"CryptKiller", o->old, nullptr, ini.c_str()); ok &= WritePrivateProfileStringW(L"CryptKiller", o->key, std::to_wstring(o->value).c_str(), ini.c_str()) != 0; } return ok; }
 static void apply_graphics() { graphics = { opt.enh.value != 0, opt.persp.value != 0, opt.sub.value != 0, opt.fog.value = std::clamp(opt.fog.value, 0, 2) }; }
@@ -29,6 +29,22 @@ static void sound_block(const s16 *d, int samples) {     // samples = values, bo
         wo.hdr[i] = {}; wo.hdr[i].lpData = (LPSTR)wo.buf[i]; wo.hdr[i].dwBufferLength = samples * 2; if (waveOutPrepareHeader(wo.h, &wo.hdr[i], sizeof(WAVEHDR)) == MMSYSERR_NOERROR && waveOutWrite(wo.h, &wo.hdr[i], sizeof(WAVEHDR)) == MMSYSERR_NOERROR) wo.used[i] = true; return; } }
 static int sound_frame() {                                // returns the queue length in frames
     int q = 3; if (wo.h) { q = sound_queued(); if (!q) for (int i = 0; i < 3; i++) sound_block(nullptr, 1604); if (q < 8 && !audio_out.empty()) sound_block(audio_out.data(), (int)audio_out.size()); } audio_out.clear(); return q; }
+
+// Changes the length of the sound a little (cubic interpolation), so that it keeps up when the game follows the screen.
+static void sound_stretch(double ratio) {
+    static double pos = 1; static s16 h[3][2]; int n = (int)audio_out.size() / 2; if (!n) return; static std::vector<s16> in, out; in.assign(&h[0][0], &h[0][0] + 6); in.insert(in.end(), audio_out.begin(), audio_out.end()); out.clear();
+    for (const double st = 1 / ratio; pos < n + 1; pos += st) { int i = (int)pos; float t = (float)(pos - i); for (int c = 0; c < 2; c++) { float a = in[(i - 1) * 2 + c], b = in[i * 2 + c], d = in[(i + 1) * 2 + c], e = in[(i + 2) * 2 + c];
+        out.push_back((s16)std::clamp(std::lround(b + .5f * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)))), -32768l, 32767l)); } }
+    pos -= n; memcpy(h, &in[n * 2], sizeof h); audio_out.assign(out.begin(), out.end());
+}
+
+// ---- screen refresh ----
+static const double GAME_HZ = 59.825; static int screen_hz, bad_hz;      // bad_hz: a rate that Windows reported but the screen did not reach
+static double sync_rate(int &every) {                     // screen refreshes per game frame, and the game's speed then; 0 if they do not fit
+    static int tick; if (!(tick++ & 63)) { MONITORINFOEXW mi{}; mi.cbSize = sizeof mi; DEVMODEW dm{}; dm.dmSize = sizeof dm; screen_hz = 0; if (GetMonitorInfoW(MonitorFromWindow(wnd, MONITOR_DEFAULTTONEAREST), &mi) && EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm)) screen_hz = dm.dmDisplayFrequency; }
+    every = (int)std::lround(screen_hz / GAME_HZ); double hz = screen_hz % 60 == 59 ? (screen_hz + 1) / 1.001 : screen_hz;     // "59" means 59.94
+    if (every < 1 || every > 4 || screen_hz == bad_hz || std::fabs(hz / every / GAME_HZ - 1) > .006) return every = 0; return hz / every;
+}
 
 // ---- controllers ----
 typedef DWORD(WINAPI *GetState)(DWORD, XINPUT_STATE *); typedef DWORD(WINAPI *SetState)(DWORD, XINPUT_VIBRATION *);
@@ -71,13 +87,14 @@ static void read_inputs() {
 }
 
 // ---- F1 menu ----
-enum Item { FREEPLAY, DIFF, LIVES, BLOOD, DEMO, STAGES, PLAYERS, WIDE, RESOL, FULLSC, ENHANCED, PERSP, SUBPIX, FOG, FILTER, CROSS, MOUSE, SPEED, RUMBLE, VOLUME, REVERB, FASTBOOT, FACTORY, RESTART, RESUME, QUIT, ITEMS };
+enum Item { FREEPLAY, DIFF, LIVES, BLOOD, DEMO, STAGES, PLAYERS, WIDE, RESOL, FULLSC, SYNC, ENHANCED, PERSP, SUBPIX, FOG, FILTER, CROSS, MOUSE, SPEED, RUMBLE, VOLUME, REVERB, FASTBOOT, FACTORY, RESTART, RESUME, QUIT, ITEMS };
 static int sel; static RECT panel; static int row_h, row_top; static bool factory_sure; static std::vector<u32> panel_px;
-static const wchar_t *const NAMES[ITEMS] = { L"Free Play (no credits needed)", L"Difficulty", L"Lives", L"Blood", L"Demo sound", L"Stages", L"Number of players", L"Widescreen (see more to the sides)", L"Resolution", L"Full screen", L"Enhanced picture", L"    • Steady textures (no warping)", L"    • Stable 3D (no jitter)", L"    • Fog", L"Picture at original resolution", L"Show crosshair", L"Mouse controls", L"Crosshair speed (controller)", L"Controller rumble when shooting", L"Volume", L"Reverb (echo)", L"Fast start-up test", L"Cabinet factory settings", L"Restart game", L"Resume", L"Quit" };
+static const wchar_t *const NAMES[ITEMS] = { L"Free Play (no credits needed)", L"Difficulty", L"Lives", L"Blood", L"Demo sound", L"Stages", L"Number of players", L"Widescreen (see more to the sides)", L"Resolution", L"Full screen", L"Match screen refresh (smoother)", L"Enhanced picture", L"    • Steady textures (no warping)", L"    • Stable 3D (no jitter)", L"    • Fog", L"Picture at original resolution", L"Show crosshair", L"Mouse controls", L"Crosshair speed (controller)", L"Controller rumble when shooting", L"Volume", L"Reverb (echo)", L"Fast start-up test", L"Cabinet factory settings", L"Restart game", L"Resume", L"Quit" };
 static std::wstring value(int i) {
     static const wchar_t *const D[8] = { L"easiest", L"very easy", L"easy", L"medium", L"medium hard", L"hard", L"very hard", L"hardest" }; auto yn = [](bool b) { return std::wstring(b ? L"On" : L"Off"); };
     switch (i) { case FREEPLAY: return yn(setting_get(EE_FREE_PLAY)); case DIFF: { int d = setting_get(EE_DIFFICULTY) & 7; return std::to_wstring(d + 1) + L" – " + D[d]; } case LIVES: return std::to_wstring(setting_get(EE_LIVES)); case BLOOD: return yn(setting_get(EE_VIOLENT));
         case DEMO: { int v = setting_get(EE_DEMO_SOUND); return v == 0 ? L"Always" : v == 1 ? L"Once every 4 times" : L"Off"; } case STAGES: return dip_switches & 2 ? L"Endless" : L"End after 6 stages"; case PLAYERS: return dip_switches & 16 ? L"3" : L"2";
+        case SYNC: { int e; double hz = sync_rate(e); return !opt.sync.value ? L"Off" : hz || !screen_hz ? L"On" : L"On, but does not fit " + std::to_wstring(screen_hz) + L" Hz"; }
         case WIDE: return yn(opt.wide.value); case ENHANCED: return !opt.enh.value ? L"Off (arcade)" : opt.res.value ? L"On" : L"On, but needs a higher resolution"; case PERSP: return yn(opt.persp.value); case SUBPIX: return yn(opt.sub.value);
         case FOG: return opt.fog.value == 0 ? L"Original" : opt.fog.value == 1 ? L"Smooth" : L"Atmospheric";
         case RESOL: { auto &q = RES[opt.res.value]; int w = (int)std::lround(q.lines * (4 / 3.f + 2 * side_px() / 240)); return std::to_wstring(w) + L" × " + std::to_wstring(q.lines) + (*q.name ? std::wstring(L" (") + q.name + L")" : L""); } case FULLSC: return yn(full); case FILTER: return opt.smooth.value ? L"Smooth" : L"Sharp"; case CROSS: return yn(opt.cross.value); case MOUSE: return opt.mouse.value ? L"Player " + std::to_wstring(opt.mouse.value) : L"Nobody (off)"; case SPEED: return std::to_wstring(opt.speed.value);
@@ -103,7 +120,7 @@ static void change(int i, int d, bool pressed) {          // d = -1 / +1; presse
     switch (i) { case FREEPLAY: ee(EE_FREE_PLAY, 0, 1); break; case DIFF: ee(EE_DIFFICULTY, 0, 7); break; case LIVES: ee(EE_LIVES, 1, 5); break; case BLOOD: ee(EE_VIOLENT, 0, 1); break; case DEMO: ee(EE_DEMO_SOUND, 0, 2); break;
         case STAGES: dip_switches ^= 2; opt.dips.value = dip_switches; break; case PLAYERS: dip_switches ^= 16; opt.dips.value = dip_switches; break;
         case ENHANCED: opt.enh.value ^= 1; apply_graphics(); break; case PERSP: opt.persp.value ^= 1; apply_graphics(); break; case SUBPIX: opt.sub.value ^= 1; apply_graphics(); break; case FOG: opt.fog.value = cyc(opt.fog.value, 0, 2); apply_graphics(); break;
-        case WIDE: set_wide(!opt.wide.value); break; case RESOL: set_res(cyc(opt.res.value, 0, (int)std::size(RES) - 1)); break; case FULLSC: set_full(!full); break; case FILTER: opt.smooth.value ^= 1; break; case CROSS: opt.cross.value ^= 1; break; case MOUSE: opt.mouse.value = cyc(opt.mouse.value, 0, 3); break; case SPEED: opt.speed.value = cyc(opt.speed.value, 1, 10); break;
+        case WIDE: set_wide(!opt.wide.value); break; case RESOL: set_res(cyc(opt.res.value, 0, (int)std::size(RES) - 1)); break; case FULLSC: set_full(!full); break; case SYNC: opt.sync.value ^= 1; bad_hz = 0; break; case FILTER: opt.smooth.value ^= 1; break; case CROSS: opt.cross.value ^= 1; break; case MOUSE: opt.mouse.value = cyc(opt.mouse.value, 0, 3); break; case SPEED: opt.speed.value = cyc(opt.speed.value, 1, 10); break;
         case RUMBLE: opt.rumble.value ^= 1; break; case VOLUME: opt.volume.value = cyc(opt.volume.value / 25, 0, 12) * 25; break; case REVERB: opt.reverb.value = cyc(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; break; case FASTBOOT: opt.skip.value ^= 1; break;
         case FACTORY: if (!pressed) break; if (!factory_sure) factory_sure = true; else { eeprom_defaults(); dip_switches = 0xfd; opt.dips.value = 0xfd; factory_sure = false; want_restart = true; close_menu(); } break;
         case RESTART: if (pressed) { want_restart = true; close_menu(); } break; case RESUME: if (pressed) close_menu(); break; case QUIT: if (pressed) { close_menu(); quit = true; } break; }
@@ -174,19 +191,23 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     wnd = CreateWindowW(L"CryptKiller", L"Crypt Killer – F1 for settings", WS_OVERLAPPEDWINDOW, std::max(0, (sw - ww) / 2), std::max(0, (sh - wh) / 2), ww, wh, nullptr, nullptr, inst, nullptr); if (!wnd) return fail(L"Could not create the window."); ShowWindow(wnd, SW_SHOW); GetClientRect(wnd, &r); client_w = r.right; client_h = r.bottom;
     std::string e; if (!render_init(wnd, e)) return fail(L"Could not start the graphics card: " + std::wstring(e.begin(), e.end()));
     render_resize(client_w, client_h); if (opt.full.value) { opt.full.value = 0; set_full(true); } set_res(opt.res.value); gpu_set_wide(opt.wide.value); opt.reverb.value = std::clamp(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; apply_graphics(); pads_open(); sound_open(); timeBeginPeriod(1); restart();
-    double next = now(); const double T = 1 / 59.825; bool was_ui = false; std::wstring shown; int ret = 0;
+    double next = now(); const double T = 1 / GAME_HZ; double last = next, debt = 0; int queue = 3; bool was_ui = false; std::wstring shown; int ret = 0;
     while (!quit) {
         MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } if (quit) break;
         pads_poll(); if (menu) menu_pads(); if (want_restart) { want_restart = false; restart(); }
-        double step = T;
-        if (!menu) { if (booting && opt.skip.value) { double t = now(); do { frame(); audio_out.clear(); } while (booting && now() - t < .014); } else { frame(); int q = sound_frame(); step = T * (q > 4 ? 1.004 : q < 3 ? .996 : 1); } buzz_stop(false); }
+        int every = 0; const bool fast_boot = booting && opt.skip.value; double rate = opt.sync.value && !fast_boot && !IsIconic(wnd) ? sync_rate(every) : 0, step = rate ? 1 / rate : T;
+        if (!menu) { if (booting && opt.skip.value) { double t = now(); do { frame(); audio_out.clear(); } while (booting && now() - t < .014); } else { frame(); int &q = queue; if (rate) { static double fix; fix = std::clamp(fix + (q > 4 ? -.0002 : q < 3 ? .0002 : -fix * .02), -.004, .004); sound_stretch(GAME_HZ / rate * (1 + fix)); q = sound_frame(); } else { q = sound_frame(); step = T * (q > 4 ? 1.004 : q < 3 ? .996 : 1); } } buzz_stop(false); }
         else audio_out.clear();
         std::wstring text = booting ? L"The arcade cabinet is starting up and testing itself…" : note_ticks > 0 ? note : L""; if (note_ticks > 0) note_ticks--;
         bool ui = menu || !text.empty(), ch2 = false; if (ui && (menu ? menu_dirty : text != shown || menu_dirty || !was_ui)) { draw_panel(menu, text); ch2 = true; menu_dirty = false; shown = menu ? L"" : text; } was_ui = ui && !menu;
         RECT g = game_rect(); Sprite sp[3]; int n = 0; static const float C[3][3] = { { .35f, .6f, 1 }, { .35f, 1, .35f }, { 1, .3f, .25f } };
         if (opt.cross.value && !menu && !booting) for (int i = 0; i < 3; i++) if (aim[i].seen) sp[n++] = { g.left + aim[i].x * (g.right - g.left), g.top + aim[i].y * (g.bottom - g.top), (g.bottom - g.top) * .075f, C[i][0], C[i][1], C[i][2] };
-        Picture pic{ g, opt.smooth.value != 0, sp, n, ui ? panel_px.data() : nullptr, panel, ch2, menu ? .45f : 1.f, side_px() / 320 }; if (!render_present(pic)) { ret = fail(L"The graphics card stopped responding. Please start the program again."); break; }
-        next += step; double t = now(); if (t > next + .1 || t < next - .1) next = t; while ((t = now()) < next) if (next - t > .002) Sleep(1); else YieldProcessor();
+        Picture pic{ g, opt.smooth.value != 0, sp, n, ui ? panel_px.data() : nullptr, panel, ch2, menu ? .45f : 1.f, queue < 2 && !menu ? 0 : every, side_px() / 320 }; if (!render_present(pic)) { ret = fail(L"The graphics card stopped responding. Please start the program again."); break; }
+        if (rate) {                                          // the screen sets the pace; the clock only guards against running too fast. Frames are only skipped if the sound would run dry
+            double t = now(), took = t - last; last = t; debt = took > .1 ? 0 : std::min(debt + took - step, 3 * step); if (std::fabs(took - step) < step / 10) debt *= .98;
+            static float late; late = took > .1 ? 0 : std::max(0.f, late + (took > step * 1.1 ? 1 : -.2f)); if (late > 90) { late = 0; bad_hz = screen_hz; }
+            if (debt < -step / 2) { double end = t - debt; while ((t = now()) < end) if (end - t > .002) Sleep(1); else YieldProcessor(); last = t; debt = 0; } next = t; continue; }
+        last = now(); debt = 0; next += step; double t = now(); if (t > next + .1 || t < next - .1) next = t; while ((t = now()) < next) if (next - t > .002) Sleep(1); else YieldProcessor();
         if (IsIconic(wnd)) Sleep(10);
     }
     buzz_stop(true); opts_save(); if (eeprom_dirty) eeprom_save((dir + L"cryptkiller.eep").c_str()); if (wo.h) waveOutReset(wo.h); timeEndPeriod(1); return ret;

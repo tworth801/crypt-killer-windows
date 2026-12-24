@@ -2,6 +2,7 @@
 #include "gq.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 u16 vram[1024 * 1024]; u64 gpu_prims; GpuSink *gpu_sink;
 static u32 fifo[16]; static int fn, need; static u32 stat_, info;
 static int ax1, ay1, ax2, ay2, ox, oy, twx, twy, tww = 255, twh = 255, tpx, tpy, abr, tpm; static bool dith, setm, chkm;
@@ -54,18 +55,21 @@ static void side_mend(int page) {
 static void side_shown(int page) { if (gpu_wide) { side_judge(page); side_mend(page); side_fill(page ^ 1, 0, 240, 0); } }   // a finished picture goes on screen
 static const int DM[4][4] = { { -4, 0, -3, 1 }, { 2, -2, 3, -1 }, { -3, 1, -4, 0 }, { 3, -1, 2, -2 } };
 static inline int c5(int v) { return v < 0 ? 0 : v > 255 ? 31 : v >> 3; }
+static inline u16 blend(u16 p, int r, int g, int b) {      // 5-bit colour over what is there
+    int R = p & 31, G = p >> 5 & 31, B = p >> 10 & 31;
+    switch (abr) { case 0: r = (R + r) >> 1; g = (G + g) >> 1; b = (B + b) >> 1; break;
+        case 1: r = std::min(31, R + r); g = std::min(31, G + g); b = std::min(31, B + b); break;
+        case 2: r = std::max(0, R - r); g = std::max(0, G - g); b = std::max(0, B - b); break;
+        default: r = std::min(31, R + r / 4); g = std::min(31, G + g / 4); b = std::min(31, B + b / 4); }
+    return r | g << 5 | b << 10;
+}
 static inline void put(int x, int y, int r, int g, int b, bool semi, bool stp, bool d) {   // 8-bit colour in
     if (side_page >= 0) { x -= side_page * 320; x = x < 0 ? x + WIDE_M : x - 320 + WIDE_M; if (x < 0 || x >= 2 * WIDE_M || y > 239) return; if (!semi) side_seen[side_page][y][x] = !side_flat; }
     else if (gpu_wide && !semi && x < 640 && y < 240) mid_seen[y][x] = !side_flat;
     u16 &p = side_page >= 0 ? wide_side[side_page][y][x] : V(x, y); if (chkm && (p & 0x8000)) return;
     if (d) { int k = DM[y & 3][x & 3]; r += k; g += k; b += k; }
     r = c5(r); g = c5(g); b = c5(b);
-    if (semi) { int R = p & 31, G = p >> 5 & 31, B = p >> 10 & 31;
-        switch (abr) { case 0: r = (R + r) >> 1; g = (G + g) >> 1; b = (B + b) >> 1; break;
-            case 1: r = std::min(31, R + r); g = std::min(31, G + g); b = std::min(31, B + b); break;
-            case 2: r = std::max(0, R - r); g = std::max(0, G - g); b = std::max(0, B - b); break;
-            default: r = std::min(31, R + r / 4); g = std::min(31, G + g / 4); b = std::min(31, B + b / 4); } }
-    p = r | g << 5 | b << 10 | (stp || setm ? 0x8000 : 0);
+    p = (semi ? blend(p, r, g, b) : r | g << 5 | b << 10) | (stp || setm ? 0x8000 : 0);
 }
 struct Vx { int x, y, r, g, b, u, v; };
 static inline void shade(int x, int y, int r, int g, int b, int u, int v, bool tex, bool raw, bool semi, bool d, int cx, int cy) {
@@ -75,25 +79,63 @@ static inline void shade(int x, int y, int r, int g, int b, int u, int v, bool t
     if (!raw) { R = R * r >> 7; G = G * g >> 7; B = B * b >> 7; }
     put(x, y, R, G, B, semi && (t & 0x8000), t & 0x8000, d && !raw);
 }
+// Exact floor(N / area) along a row by adding, without a division per pixel. 0 <= remainder < area.
+struct Walk { int q, r, dq, dr;
+    void start(s64 n, s64 dn, int ar) { q = (int)(n / ar); r = (int)(n % ar); if (r < 0) { r += ar; q--; } dq = (int)(dn / ar); dr = (int)(dn % ar); if (dr < 0) { dr += ar; dq--; } }
+    void next(int ar) { q += dq; r += dr; if (r >= ar) { r -= ar; q++; } } };
+enum { T_NONE = -1, T_4, T_8, T_15, T_4I, T_8I };           // texture kind
+static int tex_kind(bool tex) { return !tex ? T_NONE : tpm == 0 ? (ti ? T_4I : T_4) : tpm == 1 ? (ti ? T_8I : T_8) : T_15; }
+template <int K> static inline u16 texel_k(int u, int v, const u16 *pal, int clx) {   // texel() with the kind known
+    u = ((u & tww) | twx) & 255; v = ((v & twh) | twy) & 255; u16 w;
+    if (K == T_4I) { w = V(tpx + ((u >> 2) & ~0x3c) + (v << 2 & 0x3c), tpy + (v & ~15) + (u >> 4 & 15)); return pal[(clx + (w >> (u & 3) * 4 & 15)) & 1023]; }
+    if (K == T_8I) { w = V(tpx + ((u >> 1) & ~0x78) + (u << 2 & 0x40) + (v << 3 & 0x38), tpy + (v & ~7) + (u >> 5 & 7)); return pal[(clx + (w >> (u & 1) * 8 & 255)) & 1023]; }
+    if (K == T_4) return pal[(clx + (V(tpx + (u >> 2), tpy + v) >> (u & 3) * 4 & 15)) & 1023];
+    if (K == T_8) return pal[(clx + (V(tpx + (u >> 1), tpy + v) >> (u & 1) * 8 & 255)) & 1023];
+    return V(tpx + u, tpy + v);
+}
+// One row of an evenly lit surface, by far the most common case. The rest goes through shade(). DI: dithered, SE: semi-transparent.
+template <int K, bool DI, bool SE> static void row_fast(int x, int n, int y, int r, int g, int b, bool raw, Walk u, Walk v, int ar, int cx, int cy) {
+    u16 *p; u8 *seen = nullptr;
+    if (side_page >= 0) { if (y > 239) return; int o = x - side_page * 320; o = o < 0 ? o + WIDE_M : o - 320 + WIDE_M; p = wide_side[side_page][y] + o; seen = side_seen[side_page][y] + o; }
+    else { p = &V(x, y); if (gpu_wide && y < 240) seen = mid_seen[y] + x; }
+    const u8 mark = !side_flat; const u16 sm = setm ? 0x8000 : 0;
+    if (K == T_NONE) { r >>= 3; g >>= 3; b >>= 3;
+        if (SE) { for (int i = 0; i < n; i++) p[i] = blend(p[i], r, g, b) | sm; return; }
+        u16 c = r | g << 5 | b << 10 | sm; for (int i = 0; i < n; i++) p[i] = c; if (seen) memset(seen, mark, n); return; }
+    const u16 *pal = vram + ((cy & 1023) << 10); if (raw) r = g = b = 128; const int *dm = DM[y & 3];
+    for (int i = 0; i < n; i++, u.next(ar), v.next(ar)) { u16 t = texel_k<K>(u.q, v.q, pal, cx); if (!t) continue;
+        int R, G, B;
+        if (DI) { int k = dm[(x + i) & 3]; auto c = [k](int e) { return std::clamp(e + k, 0, 255) >> 3; }; R = c((t & 31) * r >> 4); G = c((t >> 5 & 31) * g >> 4); B = c((t >> 10 & 31) * b >> 4); }
+        else { R = std::min((t & 31) * r >> 7, 31); G = std::min((t >> 5 & 31) * g >> 7, 31); B = std::min((t >> 10 & 31) * b >> 7, 31); }
+        if (SE && (t & 0x8000)) { p[i] = blend(p[i], R, G, B) | 0x8000; continue; }
+        if (seen) seen[i] = mark; p[i] = R | G << 5 | B << 10 | (t & 0x8000) | sm; }
+}
+using RowFn = void (*)(int, int, int, int, int, int, bool, Walk, Walk, int, int, int);
+template <int K> static RowFn row_kind(bool semi, bool d) { return semi ? d ? row_fast<K, true, true> : row_fast<K, false, true> : d ? row_fast<K, true, false> : row_fast<K, false, false>; }
+static RowFn row_fn(int k, bool semi, bool d) { switch (k) { case T_NONE: return row_kind<T_NONE>(semi, false); case T_4: return row_kind<T_4>(semi, d); case T_8: return row_kind<T_8>(semi, d); case T_4I: return row_kind<T_4I>(semi, d); case T_8I: return row_kind<T_8I>(semi, d); default: return row_kind<T_15>(semi, d); } }
+static bool plain(int x1) { return !chkm && x1 < 1024 && (side_page >= 0 || !gpu_wide || x1 < 640); }
 static void tri(Vx a, Vx b, Vx c, bool tex, bool raw, bool semi, bool gour, int cx, int cy) {
     int mnx = std::min({ a.x, b.x, c.x }), mxx = std::max({ a.x, b.x, c.x }), mny = std::min({ a.y, b.y, c.y }), mxy = std::max({ a.y, b.y, c.y });
     if (mxx - mnx > 1023 || mxy - mny > 511) return;
     s64 ar = (s64)(b.x - a.x) * (c.y - a.y) - (s64)(b.y - a.y) * (c.x - a.x); if (!ar) return;
     if (ar < 0) { std::swap(b, c); ar = -ar; }
-    int x0 = std::max(mnx, ax1), x1 = std::min(mxx, ax2), y0 = std::max(mny, ay1), y1 = std::min(mxy, ay2);
+    int x0 = std::max(mnx, ax1), x1 = std::min(mxx, ax2), y0 = std::max(mny, ay1), y1 = std::min(mxy, ay2); if (x0 > x1 || y0 > y1) return;
     auto tl = [](const Vx &p, const Vx &q) { return (p.y == q.y && q.x > p.x) || q.y < p.y; };
     int ba = tl(b, c) ? 0 : -1, bb = tl(c, a) ? 0 : -1, bc = tl(a, b) ? 0 : -1;
-    double inv = 1.0 / ar; bool d = dith && (gour || (tex && !raw));
+    bool d = dith && (gour || (tex && !raw)); const int da = -(c.y - b.y), db = -(a.y - c.y), dc = -da - db, A = (int)ar;
+    const bool fast = !gour && plain(x1); const RowFn fn = row_fn(tex_kind(tex), semi, d);
+    auto fdiv = [](s64 n, s64 m) { return n >= 0 ? n / m : -((-n + m - 1) / m); };   // m > 0, rounds down
     for (int y = y0; y <= y1; y++) {
         s64 wa = (s64)(c.x - b.x) * (y - b.y) - (s64)(c.y - b.y) * (x0 - b.x), wb = (s64)(a.x - c.x) * (y - c.y) - (s64)(a.y - c.y) * (x0 - c.x), wc = ar - wa - wb;
-        int da = -(c.y - b.y), db = -(a.y - c.y), dc = -da - db;
-        for (int x = x0; x <= x1; x++, wa += da, wb += db, wc += dc) {
-            if (wa + ba < 0 || wb + bb < 0 || wc + bc < 0) continue;
-            double A = wa * inv, B = wb * inv, C = wc * inv;
-            #define IP(f) (int)std::floor(a.f * A + b.f * B + c.f * C + 1e-6)
-            int r = a.r, g = a.g, bl = a.b; if (gour) { r = IP(r); g = IP(g); bl = IP(b); }
-            shade(x, y, r, g, bl, tex ? IP(u) : 0, tex ? IP(v) : 0, tex, raw, semi, d, cx, cy);
-        }
+        s64 lo = 0, hi = x1 - x0; auto edge = [&](s64 w, int k) { if (k > 0) lo = std::max(lo, -fdiv(w, k)); else if (k < 0) hi = std::min(hi, fdiv(w, -k)); else if (w < 0) hi = -1; };
+        edge(wa + ba, da); edge(wb + bb, db); edge(wc + bc, dc); if (lo > hi) continue;
+        wa += lo * da; wb += lo * db; wc += lo * dc; int x = x0 + (int)lo, n = (int)(hi - lo) + 1;
+        Walk u{}, v{}, r{ a.r }, g{ a.g }, bl{ a.b };
+        #define WALK(w, f) w.start(a.f * wa + b.f * wb + c.f * wc, (s64)a.f * da + (s64)b.f * db + (s64)c.f * dc, A)
+        if (tex) { WALK(u, u); WALK(v, v); } if (gour) { WALK(r, r); WALK(g, g); WALK(bl, b); }
+        #undef WALK
+        if (fast) { fn(x, n, y, a.r, a.g, a.b, raw, u, v, A, cx, cy); continue; }
+        for (; n--; x++, u.next(A), v.next(A), r.next(A), g.next(A), bl.next(A)) shade(x, y, r.q, g.q, bl.q, u.q, v.q, tex, raw, semi, d, cx, cy);
     }
 }
 // ---- mirror primitives to the high-resolution renderer ----
@@ -161,7 +203,9 @@ static void run() {
         int w = k == 1 ? 1 : k == 2 ? 8 : 16, h = w; if (!k) { w = f[i] & 1023; h = f[i] >> 16 & 1023; }
         if (!tex && h >= 150 && side_clip() && x <= ax1 && x + w >= ax1 + 319) { side_flat = true; x -= WIDE_M; w += 2 * WIDE_M; if (ay1 == 40 && y > 0 && y < 44) { h += y; y = 0; } }
         if (gpu_sink && w && h) hi_quad(x, y, w, h, f[0], u, v, hi_m0(tex, raw, semi), cx | cy << 10);
-        auto draw = [&] { for (int j = std::max(0, ay1 - y); j < h && y + j <= ay2; j++) for (int q = std::max(0, ax1 - x); q < w && x + q <= ax2; q++)
+        auto draw = [&] { int a = std::max(x, ax1), e = std::min(x + w - 1, ax2); if (a > e) return;
+            if (plain(e)) { const RowFn fn = row_fn(tex_kind(tex), semi, false); for (int j = std::max(0, ay1 - y); j < h && y + j <= ay2; j++) fn(a, e - a + 1, y + j, f[0] & 255, f[0] >> 8 & 255, f[0] >> 16 & 255, raw, Walk{ u + a - x, 0, 1, 0 }, Walk{ v + j, 0, 0, 0 }, 1, cx, cy); return; }
+            for (int j = std::max(0, ay1 - y); j < h && y + j <= ay2; j++) for (int q = std::max(0, ax1 - x); q < w && x + q <= ax2; q++)
             shade(x + q, y + j, f[0] & 255, f[0] >> 8 & 255, f[0] >> 16 & 255, u + q, v + j, tex, raw, semi, false, cx, cy); }; draw(); sides(draw); side_flat = false; }
     else if (c >= 0x80 && c < 0xa0) { int w = ((f[3] - 1) & 1023) + 1, h = ((f[3] >> 16) - 1 & 1023) + 1; if (gpu_sink) gpu_sink->before_write();
         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { u16 s = V(f[1] + i, (f[1] >> 16) + j); u16 &d = V(f[2] + i, (f[2] >> 16) + j); if (!(chkm && d & 0x8000)) d = s | (setm ? 0x8000 : 0); } if (gpu_sink) gpu_sink->after_write(f[2] & 1023, f[2] >> 16 & 1023, w, h); }

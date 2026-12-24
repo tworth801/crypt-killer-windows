@@ -1,4 +1,4 @@
-CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.0
+CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.1
 
 This program runs the original 1995 arcade game on a PC. It contains no game
 files: you need your own ROM and CHD files.

@@ -10,7 +10,9 @@ Play the original 1995 arcade version of Crypt Killer on a Windows PC, with cont
 
 ## Download
 
-Download [`CryptKiller-1.0.zip`](CryptKiller-1.0.zip) from this repository.
+Download [`CryptKiller-1.1.zip`](CryptKiller-1.1.zip) from this repository.
+
+**New in 1.1:** frames can run in step with your monitor for steadier motion (F1 menu, "Match screen refresh"), and drawing takes much less processor time. To update from 1.0, replace only `CryptKiller.exe`; your game files and settings stay as they are.
 
 ## Screenshots
 
@@ -109,6 +111,7 @@ Changes are saved when you close the menu.
 | **Widescreen** | Shows more of the world on the left and right, without stretching. Off is the original 4:3 picture. |
 | **Resolution** | How sharp the 3D scenery is drawn: original (240 lines), 480, 720, 1080, 1440 or 2160 lines (4K). |
 | **Full screen** | Full screen or a window. F11 does the same. |
+| **Match screen refresh** | Shows each frame in step with your monitor, for steadier motion. Works on 60, 120 and 240 Hz screens (also 59.94 and 119.88 Hz); the game then runs at most 0.3% faster than the cabinet. At other rates, such as 144 or 165 Hz, the menu says that it does not fit and the game uses its own clock. |
 | **Enhanced picture** | Master switch for the three options below it. Off is the arcade picture. Needs a resolution higher than the original. |
 | **Steady textures** | Walls and floors no longer warp when the camera moves. |
 | **Stable 3D** | Edges of walls and trees no longer jitter. |

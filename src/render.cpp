@@ -190,5 +190,5 @@ bool render_present(const Picture &p) {
     ctx->OMSetBlendState(bl_alpha, nullptr, ~0u);
     for (int i = 0; i < p.crosses; i++) { auto &c = p.cross[i]; blit(s_cross, c.x - c.size / 2, c.y - c.size / 2, c.x + c.size / 2, c.y + c.size / 2, 0, 0, 64, 64, 64, 64, 0, 0, c.r, c.g, c.b); }
     if (p.ui && s_ui) blit(s_ui, p.ui_at.left, p.ui_at.top, p.ui_at.right, p.ui_at.bottom, 0, 0, ui_w, ui_h, ui_w, ui_h, 0, 0, 1, 1, 1);
-    HRESULT h = swap->Present(0, 0); return h != DXGI_ERROR_DEVICE_REMOVED && h != DXGI_ERROR_DEVICE_RESET;
+    HRESULT h = swap->Present(p.sync, 0); return h != DXGI_ERROR_DEVICE_REMOVED && h != DXGI_ERROR_DEVICE_RESET;
 }
