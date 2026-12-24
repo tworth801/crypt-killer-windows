@@ -1,0 +1,16 @@
+// Direct3D 11 output: scales the picture to the window and redraws the game's polygons at high resolution.
+#pragma once
+#include "gq.h"
+#include <windows.h>
+struct Sprite { float x, y, size, r, g, b; };            // crosshair, window pixels
+struct Picture {
+    RECT game; bool smooth; const Sprite *cross; int crosses;
+    const u32 *ui; RECT ui_at;                           // opaque-ish menu panel (premultiplied BGRA), or null
+    bool ui_changed; float dim;
+    float side;                                          // widescreen strip on each side, as a part of the picture width
+};
+bool render_init(HWND, std::string &error);
+void render_resize(int w, int h);
+bool render_set_height(int lines, bool wide);                     // 240 = original software picture, else internal height
+bool render_present(const Picture &);                    // false = device lost
+extern int render_fb_textures;                           // statistics: textures read from the picture area

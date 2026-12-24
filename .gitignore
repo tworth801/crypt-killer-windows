@@ -1,0 +1,8 @@
+# Never commit game files or build output
+*.chd
+*.zip.0*
+cryptklr*.zip
+*.raw
+*.eep
+cryptkiller.ini
+build/

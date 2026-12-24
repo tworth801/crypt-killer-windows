@@ -6,7 +6,7 @@ Play the original 1995 arcade version of Crypt Killer on a Windows PC, with cont
 
 ![River stage in widescreen](screenshots/river.jpg)
 
-**Contents:** [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Installing](#installing) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems)
+**Contents:** [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Installing](#installing) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems) · [Building from source](#building-from-source)
 
 ## Download
 
@@ -178,6 +178,36 @@ Close the program and delete `cryptkiller.ini` and `cryptkiller.eep`.
 - Windows 10 or 11, 64-bit (tested on Windows 11)
 - A graphics card that supports Direct3D 11
 
+## Building from source
+
+All source code is in this repository. No game files are needed to build it.
+
+You need CMake 3.16 or newer and MinGW-w64 GCC 13 or newer.
+
+On Linux, for Windows (Debian or Ubuntu packages `cmake`, `gcc` and `g++-mingw-w64-x86-64-posix`):
+
+```
+cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw64.cmake
+cmake --build build
+```
+
+On Windows with MinGW-w64 (this route has not been tested):
+
+```
+cmake -S . -B build -G "MinGW Makefiles"
+cmake --build build
+```
+
+The result is `build/CryptKiller.exe`.
+
+| Folder | What is in it |
+|---|---|
+| `src` | The program: arcade board, processor, graphics, sound, Direct3D 11 renderer and F1 menu |
+| `third_party` | Open-source parts by others, see `LICENSES.txt` |
+| `res`, `tools` | The program icon and the script that draws it |
+
+**How it works:** the program emulates the arcade board (Konami GQ420) and runs the original game code from your own files. The main processor is interpreted; this is not a static recompilation.
+
 ## Known limitations
 
 - Not every stage has been tested to the end yet.
@@ -189,4 +219,4 @@ Close the program and delete `cryptkiller.ini` and `cryptkiller.eep`.
 
 Crypt Killer is a game by Konami (1995). The game and its name belong to their owners. This is an unofficial project, not made or endorsed by Konami. The program icon is original artwork.
 
-This program uses parts of MAME, Musashi, libchdr, Zstandard, LZMA SDK, miniz and dr_flac. Their licenses are in `LICENSES.txt` inside the zip.
+This program uses parts of MAME, Musashi, libchdr, Zstandard, LZMA SDK, miniz and dr_flac. Their licenses are in [`LICENSES.txt`](LICENSES.txt), also inside the zip.

@@ -1,0 +1,60 @@
+CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.0
+
+This program runs the original 1995 arcade game on a PC. It contains no game
+files: you need your own ROM and CHD files.
+
+FEATURES
+- The original game code runs unchanged, with sound and reverb
+- Resolutions from the original up to 3840 x 2160 (4K), window or full screen
+- Optional widescreen without stretching
+- Optional enhanced picture: steady textures, stable 3D, nicer fog
+- 1 to 3 players with Xbox controllers (rumble included), or play by mouse
+- Settings menu in the game (F1): Free Play, difficulty, lives, blood and more
+
+INSTALLING
+1. Make a folder, for example C:\Games\CryptKiller
+2. Put these three files in it:
+     CryptKiller.exe
+     cryptklr.zip       (your own ROM file)
+     420uaa04.chd       (your own CHD file)
+3. Double-click CryptKiller.exe
+
+The first screen is the start-up test of the arcade cabinet. That is normal.
+
+CONTROLS           Xbox controller            Mouse and keyboard
+Aim                left or right stick        mouse
+Shoot              right trigger or A         left mouse button
+Reload             left trigger, B or X       right mouse button
+Start              Menu button                1 (player 2: 2, player 3: 3)
+Insert coin        View button                5 (player 2: 6, player 3: 7)
+Settings           -                          F1 or Esc
+Full screen        -                          F11 or Alt+Enter
+Cabinet test menu  -                          F2
+
+The first controller is player 1, the second player 2, the third player 3.
+The mouse is player 1 too; you can change that in the F1 menu.
+Settings are kept in cryptkiller.ini and cryptkiller.eep in the same folder.
+
+WIDESCREEN
+Press F1 and set "Widescreen" to On to see more of the world on both sides.
+Nothing is stretched, and you can aim and hit enemies there. Flat screens such
+as the logo and the stage select stay 4:3. Where the original scenery stops too
+early, the program fills it in. Off = the picture of the arcade cabinet.
+
+ENHANCED PICTURE
+Press F1 and set "Enhanced picture" to On. Off = the picture of the cabinet.
+Also choose a resolution higher than the original, or you will see no change.
+  Steady textures    stone, wood and floors no longer warp when you move
+  Stable 3D          edges of walls and trees no longer jitter
+  Fog                Original    = one shade per surface, like the cabinet
+                     Smooth      = the same fog without hard steps
+                     Atmospheric = smooth, with slowly drifting haze
+Aiming, hits, speed and sound do not change.
+
+REVERB
+The cabinet has a separate effects chip that puts a soft echo behind music,
+shots and screams. "Reverb" in the F1 menu sets its strength; Normal is meant
+to match the cabinet.
+
+LICENSES
+See LICENSES.txt for the open-source parts used in this program.
