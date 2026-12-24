@@ -10,7 +10,7 @@ Play the original 1995 arcade version of Crypt Killer on a Windows PC, with cont
 
 ## Download
 
-Download [`CryptKiller-1.1.zip`](CryptKiller-1.1.zip) from this repository.
+Download `CryptKiller-1.1.zip` from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
 **New in 1.1:** frames can run in step with your monitor for steadier motion (F1 menu, "Match screen refresh"), and drawing takes much less processor time. To update from 1.0, replace only `CryptKiller.exe`; your game files and settings stay as they are.
 
