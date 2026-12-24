@@ -8,7 +8,9 @@
 #include <xinput.h>
 #include <algorithm>
 #include <cmath>
-static HWND wnd; static bool quit, active = true, booting, menu, menu_dirty, full, want_restart; static std::wstring dir, ini, eep; static int boot_frames, note_ticks; static std::wstring note;
+static HWND wnd; static bool quit, active = true, booting, menu, menu_dirty, full, want_restart; static std::wstring dir, data, ini;   // dir: the program and the game files; data: what the program writes
+static bool launcher;                                      // started by RecompLauncher (or another launcher that reads recomplauncher.json)
+static int boot_frames, note_ticks; static std::wstring note;
 static int client_w, client_h; static WINDOWPLACEMENT place{ sizeof place };
 
 // ---- program settings (cryptkiller.ini) ----
@@ -113,7 +115,7 @@ static void fit_window() {                                // give a normal windo
     int x = std::clamp<int>((o.left + o.right - w - bw) / 2, wa.left, std::max<int>(wa.left, wa.right - w - bw)); SetWindowPos(wnd, nullptr, x, o.top, w + bw, h + bh, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static void set_wide(bool on) { opt.wide.value = on; set_res(opt.res.value); gpu_set_wide(on); fit_window(); menu_dirty = true; }
-static void close_menu() { menu = factory_sure = false; if (!opts_save() || (eeprom_dirty && !eeprom_save((dir + L"cryptkiller.eep").c_str()))) { note = L"Could not save the settings"; note_ticks = 300; } else eeprom_dirty = false; ms_left = ms_right = ms_left_hit = ms_right_hit = false; }
+static void close_menu() { menu = factory_sure = false; if (!opts_save() || (eeprom_dirty && !eeprom_save((data + L"cryptkiller.eep").c_str()))) { note = L"Could not save the settings"; note_ticks = 300; } else eeprom_dirty = false; ms_left = ms_right = ms_left_hit = ms_right_hit = false; }
 static void change(int i, int d, bool pressed) {          // d = -1 / +1; pressed = chosen with Enter, A or a click
     auto cyc = [&](int v, int lo, int hi) { v += d; return v > hi ? (pressed ? lo : hi) : v < lo ? (pressed ? hi : lo) : v; }; auto ee = [&](int b, int lo, int hi) { int v = cyc(std::clamp(setting_get(b), lo, hi), lo, hi); if (lo == 0 && hi == 1) v = !setting_get(b); setting_apply_live(b, v); };
     if (i != FACTORY) factory_sure = false;
@@ -171,26 +173,32 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_LBUTTONUP: ms_left = false; if (!ms_right) ReleaseCapture(); return 0; case WM_RBUTTONUP: ms_right = false; if (!ms_left) ReleaseCapture(); return 0; }
     return DefWindowProcW(h, m, w, l);
 }
-static int fail(const std::wstring &m) { MessageBoxW(wnd, m.c_str(), L"Crypt Killer", MB_ICONERROR); return 1; }
+static int fail(const std::wstring &m, int code = 1) { if (launcher) return code; MessageBoxW(wnd, m.c_str(), L"Crypt Killer", MB_ICONERROR); return 1; }
 static double now() { static LARGE_INTEGER f; LARGE_INTEGER c; if (!f.QuadPart) QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return (double)c.QuadPart / f.QuadPart; }
 static void restart() { board_reset(); booting = true; boot_frames = 0; audio_out.clear(); }
 static void frame() {                                     // one emulated frame; watches for the end of the self test
     static int run; read_inputs(); board_frame();
     if (booting) { boot_frames++; Display d = gpu_display(); static bool loader; if (boot_frames == 1) loader = false; if (boot_frames > 1000 && d.w == 256) loader = true; if ((loader && d.w == 320) || boot_frames > 6000) booting = false; }
-    if (eeprom_dirty && ++run >= 60) { run = 0; eeprom_dirty = !eeprom_save((dir + L"cryptkiller.eep").c_str()); }
+    if (eeprom_dirty && ++run >= 60) { run = 0; eeprom_dirty = !eeprom_save((data + L"cryptkiller.eep").c_str()); }
 }
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED);
-    wchar_t p[1024]; GetModuleFileNameW(nullptr, p, 1024); dir = p; dir.resize(dir.find_last_of(L"\\/") + 1); ini = dir + L"cryptkiller.ini";
-    int sh = GetSystemMetrics(SM_CYSCREEN), sw = GetSystemMetrics(SM_CXSCREEN); for (auto &r : RES) if (r.lines <= std::max(480, sh)) opt.res.value = (int)(&r - RES); opts_load();
+    wchar_t p[1024]; GetModuleFileNameW(nullptr, p, 1024); dir = p; dir.resize(dir.find_last_of(L"\\/") + 1); data = dir;
+    // --rom=<cryptklr.zip> --disk=<420uaa04.chd> --data=<folder for settings>. Without them everything is next to the program.
+    std::wstring rom, disk, to; auto env = [](const wchar_t *n) { wchar_t v[2048]; DWORD k = GetEnvironmentVariableW(n, v, 2048); return k && k < 2048 ? std::wstring(v, k) : std::wstring(); };
+    launcher = env(L"RECOMPLAUNCHER") == L"1"; to = env(L"RECOMPLAUNCHER_DATA");
+    for (int i = 1; i < __argc; i++) { std::wstring a = __wargv[i]; for (auto [key, val] : { std::pair{ L"--rom=", &rom }, { L"--disk=", &disk }, { L"--data=", &to } }) if (!a.compare(0, wcslen(key), key)) *val = a.substr(wcslen(key)); }
+    if (!to.empty()) { CreateDirectoryW(to.c_str(), nullptr); data = to; if (data.back() != L'\\' && data.back() != L'/') data += L'\\'; }
+    ini = data + L"cryptkiller.ini";
+    int sh = GetSystemMetrics(SM_CYSCREEN), sw = GetSystemMetrics(SM_CXSCREEN); for (auto &r : RES) if (r.lines <= std::max(480, sh)) opt.res.value = (int)(&r - RES); const int best = opt.res.value; opts_load(); if (opt.res.value < 0) opt.res.value = best;     // -1: choose for this screen
     opt.res.value = std::clamp(opt.res.value, 0, (int)std::size(RES) - 1); opt.speed.value = std::clamp(opt.speed.value, 1, 10); opt.mouse.value = std::clamp(opt.mouse.value, 0, 3); opt.volume.value = std::clamp(opt.volume.value, 0, 300); dip_switches = (u8)opt.dips.value;
-    std::wstring err; if (!media_load(dir, err)) return fail(err);
-    eeprom_load((dir + L"cryptkiller.eep").c_str());
+    std::wstring err; if (int code = media_load(dir, rom, disk, err)) return fail(err, code);
+    eeprom_load((data + L"cryptkiller.eep").c_str());
     WNDCLASSW wc{}; wc.style = CS_DBLCLKS; wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"CryptKiller"; wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); RegisterClassW(&wc);
     opt.wide.value = opt.wide.value != 0; int ch = std::max(480, sh * 3 / 4), cw = opt.wide.value ? ch * 16 / 9 : ch * 4 / 3; RECT r{ 0, 0, cw, ch }; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); int ww = r.right - r.left, wh = r.bottom - r.top;
     wnd = CreateWindowW(L"CryptKiller", L"Crypt Killer – F1 for settings", WS_OVERLAPPEDWINDOW, std::max(0, (sw - ww) / 2), std::max(0, (sh - wh) / 2), ww, wh, nullptr, nullptr, inst, nullptr); if (!wnd) return fail(L"Could not create the window."); ShowWindow(wnd, SW_SHOW); GetClientRect(wnd, &r); client_w = r.right; client_h = r.bottom;
-    std::string e; if (!render_init(wnd, e)) return fail(L"Could not start the graphics card: " + std::wstring(e.begin(), e.end()));
-    render_resize(client_w, client_h); if (opt.full.value) { opt.full.value = 0; set_full(true); } set_res(opt.res.value); gpu_set_wide(opt.wide.value); opt.reverb.value = std::clamp(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; apply_graphics(); pads_open(); sound_open(); timeBeginPeriod(1); restart();
+    std::string e; if (!render_init(wnd, e)) return fail(L"Could not start the graphics card: " + std::wstring(e.begin(), e.end()), 22);
+    render_resize(client_w, client_h); if (int was = opt.full.value; was || env(L"RECOMPLAUNCHER_MODE") == L"bigpicture") { opt.full.value = 0; set_full(true); opt.full.value = was; } set_res(opt.res.value); gpu_set_wide(opt.wide.value); opt.reverb.value = std::clamp(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; apply_graphics(); pads_open(); sound_open(); timeBeginPeriod(1); restart();
     double next = now(); const double T = 1 / GAME_HZ; double last = next, debt = 0; int queue = 3; bool was_ui = false; std::wstring shown; int ret = 0;
     while (!quit) {
         MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } if (quit) break;
@@ -210,5 +218,5 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         last = now(); debt = 0; next += step; double t = now(); if (t > next + .1 || t < next - .1) next = t; while ((t = now()) < next) if (next - t > .002) Sleep(1); else YieldProcessor();
         if (IsIconic(wnd)) Sleep(10);
     }
-    buzz_stop(true); opts_save(); if (eeprom_dirty) eeprom_save((dir + L"cryptkiller.eep").c_str()); if (wo.h) waveOutReset(wo.h); timeEndPeriod(1); return ret;
+    buzz_stop(true); opts_save(); if (eeprom_dirty) eeprom_save((data + L"cryptkiller.eep").c_str()); if (wo.h) waveOutReset(wo.h); timeEndPeriod(1); return ret;
 }
