@@ -249,4 +249,6 @@ cmake --build build --target release_zip
 
 Crypt Killer is a game by Konami (1995). The game and its name belong to their owners. This is an unofficial project, not made or endorsed by Konami. The program icon is original artwork.
 
+The program's own code is under the [MIT license](LICENSE). That does not cover the game itself, the pictures of it in `screenshots`, or the parts by others.
+
 This program uses SDL3 and parts of MAME, Musashi, libchdr, Zstandard, LZMA SDK, miniz and dr_flac. Their licenses are in [`LICENSES.txt`](LICENSES.txt), also inside the zip.
