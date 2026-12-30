@@ -14,7 +14,9 @@
 
 Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
-**New in 1.2:** PlayStation, Nintendo and many other controllers work, not only Xbox. Y (Triangle) opens the settings menu, so you no longer need a keyboard. The game also works with [RecompLauncher](#recomplauncher). To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+**New in 1.3:** choose your own keys and mouse buttons for Shoot, Reload, Start and Insert coin, in the F1 menu or in `cryptkiller.ini`. Handy for light guns and arcade controls. See [Your own keys](#your-own-keys). To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+
+**New in 1.2:** PlayStation, Nintendo and many other controllers work, not only Xbox. Y (Triangle) opens the settings menu, so you no longer need a keyboard. The game also works with [RecompLauncher](#recomplauncher).
 
 **New in 1.1:** frames can run in step with your monitor for steadier motion (F1 menu, "Match screen refresh"), and drawing takes much less processor time.
 
@@ -50,6 +52,7 @@ Left: the original arcade picture. Right: widescreen with the enhanced picture.
 - 1 to 3 players
 - Xbox, PlayStation, Nintendo Switch Pro and many other controllers, with rumble and adjustable crosshair speed
 - Fully playable with a mouse
+- Your own keys and mouse buttons, for example for a light gun or arcade controls
 - Optional crosshair
 
 **Settings menu in the game (F1)**
@@ -98,6 +101,34 @@ Without them, everything is in the same folder as `CryptKiller.exe`.
 
 On other controllers the buttons are in the same places. On a Switch Pro controller, for example, the top button (X) opens the settings and the bottom button (B) shoots.
 
+### Your own keys
+
+Shoot, Reload, Start and Insert coin can have other keys or mouse buttons. The table above shows the defaults.
+
+![The page with the keys](screenshots/keys.jpg)
+
+**In the menu:** press F1 and choose **Keys and mouse buttons**. Select a line with Enter or a click, then press the key or mouse button, or turn the wheel. Right arrow adds a second key. Left arrow, Delete or right-click removes one. **Restore the default keys** puts everything back.
+
+**In `cryptkiller.ini`:** close the game first. `|` stands between two keys, and nothing after the `=` means no key.
+
+```ini
+[CryptKiller]
+KeyShoot=Mouse Left|Ctrl
+KeyReload=Mouse Right|Alt
+KeyStart1=1
+KeyStart2=2
+KeyStart3=3
+KeyCoin1=5
+KeyCoin2=6
+KeyCoin3=7
+```
+
+You can use letters, digits, `F4` to `F10`, `F12`, `Space`, `Return`, `Tab`, `Backspace`, `Shift`, `Ctrl`, `Alt`, `Up`, `Down`, `Left`, `Right`, `Insert`, `Delete`, `Home`, `End`, `Page Up`, `Page Down`, `Numpad 0` to `Numpad 9`, `Mouse Left`, `Mouse Right`, `Mouse Middle`, `Mouse 4`, `Mouse 5`, `Wheel Up` and `Wheel Down`. For any other key, set it in the menu; the file then shows its name.
+
+- Shoot and Reload are for the player who uses the mouse (F1 menu, **Mouse controls**).
+- Esc, F1, F2, F3 and F11 are used by the program itself.
+- The buttons of controllers cannot be changed.
+
 ## FAQ: the F1 menu
 
 ![The settings menu](screenshots/menu.jpg)
@@ -116,7 +147,7 @@ Changes are saved when you close the menu.
 
 | Setting | What it does |
 |---|---|
-| **Free Play** | On: press Start, no coins needed. Off: insert coins first, with 5 or the View button. |
+| **Free Play** | On: press Start, no coins needed. Off: insert coins first, with 5 (or your own key) or the View button. |
 | **Difficulty** | 1 (easiest) to 8 (hardest). |
 | **Lives** | 1 to 5 lives per credit. |
 | **Blood** | Turns the blood on or off. |
@@ -144,6 +175,7 @@ Changes are saved when you close the menu.
 |---|---|
 | **Show crosshair** | Shows or hides the crosshair. |
 | **Mouse controls** | Which player uses the mouse: 1, 2, 3 or nobody. |
+| **Keys and mouse buttons** | Opens a page where you choose the keys for Shoot, Reload, Start and Insert coin. See [Your own keys](#your-own-keys). |
 | **Crosshair speed** | How fast the crosshair moves with a controller, 1 to 10. |
 | **Controller rumble** | Rumble when you shoot. |
 
@@ -194,7 +226,7 @@ Choose a lower resolution, or set Fog to Smooth.
 Most controllers work right away. For an unusual one, put a [gamecontrollerdb.txt](https://github.com/mdqinc/SDL_GameControllerDB) in the same folder as `CryptKiller.exe`.
 
 **How do I reload?**
-Left trigger, B or X on a controller, or the right mouse button.
+Left trigger, B or X on a controller, or the right mouse button (or your own key).
 
 **How do I start with everything reset?**
 Close the program and delete `cryptkiller.ini` and `cryptkiller.eep`.

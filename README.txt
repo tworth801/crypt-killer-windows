@@ -1,4 +1,4 @@
-CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.2
+CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.3
 
 This program runs the original 1995 arcade game on a PC. It contains no game
 files: you need your own ROM and CHD files.
@@ -10,6 +10,7 @@ FEATURES
 - Optional enhanced picture: steady textures, stable 3D, nicer fog
 - 1 to 3 players with Xbox, PlayStation, Nintendo Switch Pro and many other
   controllers (rumble included), or play by mouse
+- Your own keys and mouse buttons, for example for a light gun
 - Settings menu in the game (F1): Free Play, difficulty, lives, blood and more
 
 INSTALLING
@@ -38,6 +39,14 @@ buttons are in the same places.
 
 The first controller is player 1, the second player 2, the third player 3.
 The mouse is player 1 too; you can change that in the F1 menu.
+
+YOUR OWN KEYS
+Press F1 and choose "Keys and mouse buttons" to change Shoot, Reload, Start
+and Insert coin. Or close the game and edit cryptkiller.ini, for example:
+  KeyShoot=Mouse Left|Ctrl     KeyReload=Mouse Right|Alt
+  KeyStart1=1                  KeyCoin1=5
+Shoot and Reload are for the player who uses the mouse.
+
 Settings are kept in cryptkiller.ini and cryptkiller.eep in the same folder.
 
 WIDESCREEN
