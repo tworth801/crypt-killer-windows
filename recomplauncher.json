@@ -169,6 +169,27 @@
       "defaults": {"CryptKiller/MousePlayer": "1"}
     },
     {
+      "id": "keys",
+      "label": "Keyboard & Mouse",
+      "help": "Shoot and Reload are for the player with the mouse. Esc, F1, F2, F3 and F11 can't be used.",
+      "group": "Controls",
+      "bindings": {
+        "separator": "|",
+        "max": 2,
+        "actions": [
+          {"label": "Shoot", "key": "CryptKiller/KeyShoot"},
+          {"label": "Reload", "key": "CryptKiller/KeyReload"},
+          {"label": "Start, Player 1", "key": "CryptKiller/KeyStart1"},
+          {"label": "Start, Player 2", "key": "CryptKiller/KeyStart2"},
+          {"label": "Start, Player 3", "key": "CryptKiller/KeyStart3"},
+          {"label": "Insert Coin, Player 1", "key": "CryptKiller/KeyCoin1"},
+          {"label": "Insert Coin, Player 2", "key": "CryptKiller/KeyCoin2"},
+          {"label": "Insert Coin, Player 3", "key": "CryptKiller/KeyCoin3"}
+        ]
+      },
+      "defaults": {"CryptKiller/KeyShoot": "Mouse Left", "CryptKiller/KeyReload": "Mouse Right", "CryptKiller/KeyStart1": "1", "CryptKiller/KeyStart2": "2", "CryptKiller/KeyStart3": "3", "CryptKiller/KeyCoin1": "5", "CryptKiller/KeyCoin2": "6", "CryptKiller/KeyCoin3": "7"}
+    },
+    {
       "id": "speed",
       "label": "Crosshair Speed",
       "help": "How fast the crosshair moves with a controller.",
