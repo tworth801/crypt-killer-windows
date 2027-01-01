@@ -14,6 +14,8 @@
 
 Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
+**New in 1.5:** mounted arcade guns that Windows sees as a joystick (DirectInput) work directly, one for each player, without a program that imitates a mouse. The game can also send a [recoil signal](#recoil-signal) to MAMEHooker, Hook of the Reaper and similar programs. See [Arcade guns](#arcade-guns). To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+
 **New in 1.4.1:** on laptops with two graphics chips the game now uses the fast one, and the picture takes less work to draw. The Graphical settings page shows which graphics card is in use.
 
 **New in 1.4:** optional [visual effects](#visual-effects): light from shots and explosions, glow, shadows, smoother enemies and more, each with its own switch. You can turn off the white screen flash when shooting. All picture settings now have their own page in the F1 menu. The effects are off until you choose them. To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
@@ -59,6 +61,8 @@ Left: the original arcade picture. Right: widescreen with the enhanced picture.
 - 1 to 3 players
 - Xbox, PlayStation, Nintendo Switch Pro and many other controllers, with rumble and adjustable crosshair speed
 - Fully playable with a mouse
+- Arcade guns that Windows sees as a joystick, for 1 to 3 players, with a setup that finds the axes and buttons by itself
+- Optional recoil signal for gun solenoids (TCP port 8000)
 - Your own keys and mouse buttons, for example for a light gun or arcade controls
 - Optional crosshair
 
@@ -135,6 +139,42 @@ You can use letters, digits, `F4` to `F10`, `F12`, `Space`, `Return`, `Tab`, `Ba
 - Shoot and Reload are for the player who uses the mouse (F1 menu, **Mouse controls**).
 - Esc, F1, F2, F3 and F11 are used by the program itself.
 - The buttons of controllers cannot be changed.
+
+### Arcade guns
+
+For guns that Windows sees as a joystick: mounted arcade guns with potentiometers on a USB board, and light guns in joystick mode. Where you point is where the crosshair goes. Each player has their own gun, and two guns of the same type are fine.
+
+![The page with the guns](screenshots/guns.jpg)
+
+Press F1, choose **Arcade guns (joystick)** and then the player. The game leads you through it:
+
+1. Pull the trigger, so the game knows which gun it is.
+2. Shoot at the mark in three corners of the picture. The game finds the axes, their direction and their range from that.
+3. Press the reload, start and coin buttons. If the gun has no such button, pull the trigger to skip it.
+
+- Esc stops the setup; nothing changes then. Left arrow, Delete or right-click removes a gun.
+- A gun without a reload button reloads when you shoot beside the picture, or when the gun is turned as far as it goes.
+- A gun takes the place of a controller for that player. The mouse keeps working too. If player 2 has no gun and shares the PC with a gun for player 1, a controller goes to player 2.
+- Aiming a bit off? Choose the player again and repeat the setup.
+- Light guns that act as a mouse do not need this. Use **Mouse controls** and [Your own keys](#your-own-keys).
+
+The result is in `cryptkiller.ini` (`Gun1Device`, `Gun1Axes`, `Gun1Buttons`, and the same for 2 and 3).
+
+### Recoil signal
+
+For cabinet builders: on the same page, set **Recoil signal for other programs** to On. The game then works like MAME's network output: a TCP server on port 8000 that sends lines ending in a carriage return.
+
+| Line | When |
+|---|---|
+| `mame_start = cryptklr` | When a program connects |
+| `P1_CtmRecoil = 1` | Player 1 fires a round. Also `P2_` and `P3_`. |
+| `P1_CtmRecoil = 0` | About 1/30 second later |
+| `mame_stop = 1` | When the game closes or the signal is turned off |
+
+- There is one signal for each round that leaves the gun, and none when the gun is empty. It works with guns, controllers and the mouse.
+- Only programs on the same PC can connect, so Windows Firewall does not ask anything.
+- The port can be used by one program at a time. If MAME, for example, is using it, the menu says so, and the game tries again every 5 seconds.
+- The game only sends the signal. Driving the solenoid is up to the other program and your hardware. Limit there how long the coil stays on.
 
 ## FAQ: the F1 menu
 
@@ -216,6 +256,7 @@ The effects only change the picture. Aiming, hits, speed, sound, the status bar 
 | **Show crosshair** | Shows or hides the crosshair. |
 | **Mouse controls** | Which player uses the mouse: 1, 2, 3 or nobody. |
 | **Keys and mouse buttons** | Opens a page where you choose the keys for Shoot, Reload, Start and Insert coin. See [Your own keys](#your-own-keys). |
+| **Arcade guns (joystick)** | Opens a page where you set up a gun for each player and turn on the recoil signal. See [Arcade guns](#arcade-guns). |
 | **Crosshair speed** | How fast the crosshair moves with a controller, 1 to 10. |
 | **Controller rumble** | Rumble when you shoot. |
 
@@ -319,6 +360,7 @@ cmake --build build --target release_zip
 - Enemies are flat pictures, so light and fog treat each of them as one flat surface.
 - The program recognises explosions, hits and the ground by what the game draws. Now and then a light, shadow or hit flash can be missing or in the wrong place.
 - The enhanced picture needs a resolution higher than the original.
+- The arcade guns and the recoil signal were tested with simulated guns and a test program, not yet with real cabinet hardware. Please report what you find.
 - No online play.
 
 ## Credits and licenses

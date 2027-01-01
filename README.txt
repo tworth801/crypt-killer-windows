@@ -1,4 +1,4 @@
-CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.4.1
+CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.5
 
 This program runs the original 1995 arcade game on a PC. It contains no game
 files: you need your own ROM and CHD files.
@@ -13,6 +13,8 @@ FEATURES
 - The white screen flash when shooting can be turned off
 - 1 to 3 players with Xbox, PlayStation, Nintendo Switch Pro and many other
   controllers (rumble included), or play by mouse
+- Arcade guns that Windows sees as a joystick, one for each player, and an
+  optional recoil signal for gun solenoids
 - Your own keys and mouse buttons, for example for a light gun
 - Settings menu in the game (F1): Free Play, difficulty, lives, blood and more
 
@@ -49,6 +51,16 @@ and Insert coin. Or close the game and edit cryptkiller.ini, for example:
   KeyShoot=Mouse Left|Ctrl     KeyReload=Mouse Right|Alt
   KeyStart1=1                  KeyCoin1=5
 Shoot and Reload are for the player who uses the mouse.
+
+ARCADE GUNS
+For mounted arcade guns and light guns that Windows sees as a joystick. Press
+F1, choose "Arcade guns (joystick)" and then the player. Pull the trigger,
+shoot at the mark in three corners, then press the reload, start and coin
+buttons (no such button: pull the trigger). Without a reload button, shooting
+beside the picture reloads.
+"Recoil signal for other programs" on the same page tells MAMEHooker, Hook of
+the Reaper and the like when a gun fires: P1_CtmRecoil, P2_CtmRecoil and
+P3_CtmRecoil on TCP port 8000, only for programs on the same PC.
 
 Settings are kept in cryptkiller.ini and cryptkiller.eep in the same folder.
 

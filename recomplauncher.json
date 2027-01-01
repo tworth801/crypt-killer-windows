@@ -375,6 +375,17 @@
       "defaults": {"CryptKiller/Rumble": "1"}
     },
     {
+      "id": "recoil",
+      "label": "Recoil Signal",
+      "help": "Tells MAMEHooker and similar programs when a gun fires (TCP port 8000). Arcade guns are set up in the game: F1, Arcade guns.",
+      "group": "Controls",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/RecoilOutput": "0"}},
+        {"label": "On", "set": {"CryptKiller/RecoilOutput": "1"}}
+      ],
+      "defaults": {"CryptKiller/RecoilOutput": "0"}
+    },
+    {
       "id": "volume",
       "label": "Volume (%)",
       "group": "Sound",
