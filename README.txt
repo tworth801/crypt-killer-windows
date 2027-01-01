@@ -1,4 +1,4 @@
-CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.3
+CRYPT KILLER (arcade) for Windows 10/11 (64-bit) - version 1.4
 
 This program runs the original 1995 arcade game on a PC. It contains no game
 files: you need your own ROM and CHD files.
@@ -8,6 +8,9 @@ FEATURES
 - Resolutions from the original up to 3840 x 2160 (4K), window or full screen
 - Optional widescreen without stretching
 - Optional enhanced picture: steady textures, stable 3D, nicer fog
+- Optional visual effects: light from shots and explosions, glow, shadows,
+  smoother enemies and more, each with its own switch
+- The white screen flash when shooting can be turned off
 - 1 to 3 players with Xbox, PlayStation, Nintendo Switch Pro and many other
   controllers (rumble included), or play by mouse
 - Your own keys and mouse buttons, for example for a light gun
@@ -50,20 +53,28 @@ Shoot and Reload are for the player who uses the mouse.
 Settings are kept in cryptkiller.ini and cryptkiller.eep in the same folder.
 
 WIDESCREEN
-Press F1 and set "Widescreen" to On to see more of the world on both sides.
-Nothing is stretched, and you can aim and hit enemies there. Flat screens such
-as the logo and the stage select stay 4:3. Where the original scenery stops too
-early, the program fills it in. Off = the picture of the arcade cabinet.
+Press F1, choose "Picture" and set "Widescreen" to On to see more of the world
+on both sides. Nothing is stretched, and you can aim and hit enemies there.
+Flat screens such as the logo and the stage select stay 4:3. Where the original
+scenery stops too early, the program fills it in. Off = the picture of the arcade cabinet.
 
 ENHANCED PICTURE
-Press F1 and set "Enhanced picture" to On. Off = the picture of the cabinet.
-Also choose a resolution higher than the original, or you will see no change.
+Press F1, choose "Picture" and set "Enhanced picture" to On. Off = the picture
+of the cabinet. Also choose a resolution higher than the original, or you will
+see no change.
   Steady textures    stone, wood and floors no longer warp when you move
   Stable 3D          edges of walls and trees no longer jitter
   Fog                Original    = one shade per surface, like the cabinet
                      Smooth      = the same fog without hard steps
                      Atmospheric = smooth, with slowly drifting haze
+  Visual effects     a page with more effects. "All effects" sets them at once:
+                     Off, Subtle or Full. Each one also has its own switch.
 Aiming, hits, speed and sound do not change.
+
+SCREEN FLASH AND SCANLINES
+Both are on the page "Picture" in the F1 menu. "White screen flash when
+shooting" Off removes the flash of the arcade game. "Scanlines" adds fine dark
+lines, like an old screen.
 
 REVERB
 The cabinet has a separate effects chip that puts a soft echo behind music,

@@ -14,7 +14,9 @@
 
 Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
-**New in 1.3:** choose your own keys and mouse buttons for Shoot, Reload, Start and Insert coin, in the F1 menu or in `cryptkiller.ini`. Handy for light guns and arcade controls. See [Your own keys](#your-own-keys). To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+**New in 1.4:** optional [visual effects](#visual-effects): light from shots and explosions, glow, shadows, smoother enemies and more, each with its own switch. You can turn off the white screen flash when shooting. All picture settings now have their own page in the F1 menu. The effects are off until you choose them. To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
+
+**New in 1.3:** choose your own keys and mouse buttons for Shoot, Reload, Start and Insert coin, in the F1 menu or in `cryptkiller.ini`. Handy for light guns and arcade controls. See [Your own keys](#your-own-keys).
 
 **New in 1.2:** PlayStation, Nintendo and many other controllers work, not only Xbox. Y (Triangle) opens the settings menu, so you no longer need a keyboard. The game also works with [RecompLauncher](#recomplauncher).
 
@@ -45,6 +47,9 @@ Left: the original arcade picture. Right: widescreen with the enhanced picture.
   - **Steady textures:** walls and floors no longer warp when you move
   - **Stable 3D:** edges no longer jitter
   - **Fog:** Original, Smooth, or Atmospheric with drifting haze
+  - **Visual effects:** light from shots and explosions, glow, shadows, smoother enemies, film colours and more
+- Optional scanlines, like an arcade screen
+- The white screen flash when shooting can be turned off
 - Everything can be switched off for the original arcade look
 - The enhanced picture does not change aiming, hits, speed or sound
 
@@ -157,17 +162,50 @@ Changes are saved when you close the menu.
 
 ### Picture
 
+Choose **Picture** in the menu to open this page. Esc (B on a controller) goes back.
+
+![The picture page](screenshots/picture.jpg)
+
 | Setting | What it does |
 |---|---|
 | **Widescreen** | Shows more of the world on the left and right, without stretching. Off is the original 4:3 picture. |
 | **Resolution** | How sharp the 3D scenery is drawn: original (240 lines), 480, 720, 1080, 1440 or 2160 lines (4K). |
 | **Full screen** | Full screen or a window. F11 does the same. |
 | **Match screen refresh** | Shows each frame in step with your monitor, for steadier motion. Works on 60, 120 and 240 Hz screens (also 59.94 and 119.88 Hz); the game then runs at most 0.3% faster than the cabinet. At other rates, such as 144 or 165 Hz, the menu says that it does not fit and the game uses its own clock. |
-| **Enhanced picture** | Master switch for the three options below it. Off is the arcade picture. Needs a resolution higher than the original. |
+| **Scanlines** | Off, Light or Strong. Fine dark lines, like the screen of an arcade cabinet. Also works at the original resolution; the picture must be at least 480 pixels high on your screen. |
+| **White screen flash when shooting** | On: the whole screen flashes white with every shot, like the arcade game. Off: no flash. |
+| **Enhanced picture** | Master switch for everything below it, visual effects included. Off is the arcade picture. Needs a resolution higher than the original. |
 | **Steady textures** | Walls and floors no longer warp when the camera moves. |
 | **Stable 3D** | Edges of walls and trees no longer jitter. |
 | **Fog** | *Original*: one shade per surface, like the cabinet. *Smooth*: the same fog without hard steps. *Atmospheric*: smooth, with slowly drifting haze. |
+| **Visual effects** | Opens the page with the effects below. |
 | **Picture at original resolution** | Sharp or smooth pixels. Only matters when Resolution is set to original. |
+
+### Visual effects
+
+![The effects page](screenshots/effects.jpg)
+
+Left: the arcade picture at a higher resolution. Right: the enhanced picture with all effects on Full.
+
+![Without and with the effects](screenshots/effects-comparison.jpg)
+
+These need **Enhanced picture** on and a resolution higher than the original. **All effects** sets everything at once: Off, Subtle or Full. After that you can change each one: Off, Low or High.
+
+| Setting | What it does |
+|---|---|
+| **Fog on enemies** | The fog and haze also cover enemies and objects in the distance. Works with Fog set to Smooth or Atmospheric; the haze itself only with Atmospheric. |
+| **Shadows under enemies** | A soft dark spot on the ground where they stand. The game's own shadows stay. |
+| **Enemy pictures** | *Original*: the pixels of the arcade game. *Smooth*: soft (bilinear). *Sharp*: rounded edges (xBR). Walls and floors do not change. |
+| **Light from your shots** | Every shot lights up the walls and the floor for a moment. |
+| **Light from fire and explosions** | Explosions, sparks and fire throw coloured light on what is near. |
+| **Enemies light up when hit** | The enemy that you hit lights up for a moment. |
+| **Glow (bloom)** | Bright fire, sparks and explosions get a soft glow. |
+| **Film colours** | Softer highlights and deeper colours (ACES tone mapping). |
+| **Dark corners (vignette)** | The corners of the picture are a little darker. |
+| **Screen shake** | A short, small shake when a player is hit or something big explodes. |
+| **Colour split at the edges** | Red and blue shift apart for a moment, together with the shake. |
+
+The effects only change the picture. Aiming, hits, speed, sound, the status bar and the menu stay the same.
 
 ### Controls
 
@@ -197,10 +235,10 @@ Changes are saved when you close the menu.
 | **Quit** | Closes the program. |
 
 **Which settings look most like the arcade cabinet?**
-Widescreen off, Enhanced picture off, Resolution original, Reverb normal.
+Widescreen off, Enhanced picture off, White screen flash on, Resolution original, Reverb normal. Scanlines if you like the look of an old screen.
 
 **Which settings look best on a modern screen?**
-Widescreen on, Resolution the same as your screen, Enhanced picture on.
+Widescreen on, Resolution the same as your screen, Enhanced picture on, and **All effects** on Subtle or Full.
 
 **Do the picture settings make the game easier or harder?**
 Aiming, hits and speed stay the same. With widescreen you do see more to the sides.
@@ -220,7 +258,7 @@ That is the start-up test of the cabinet. Wait until it is done.
 Choose a higher resolution. The first two options show mostly while the camera moves.
 
 **The game is slow.**
-Choose a lower resolution, or set Fog to Smooth.
+Choose a lower resolution, set **All effects** to Off or Subtle, or set Fog to Smooth.
 
 **My controller does nothing.**
 Most controllers work right away. For an unusual one, put a [gamecontrollerdb.txt](https://github.com/mdqinc/SDL_GameControllerDB) in the same folder as `CryptKiller.exe`.
@@ -273,7 +311,8 @@ cmake --build build --target release_zip
 ## Known limitations
 
 - Not every stage has been tested to the end yet.
-- Enemies are flat pictures, so the atmospheric haze covers the scenery but not them.
+- Enemies are flat pictures, so light and fog treat each of them as one flat surface.
+- The program recognises explosions, hits and the ground by what the game draws. Now and then a light, shadow or hit flash can be missing or in the wrong place.
 - The enhanced picture needs a resolution higher than the original.
 - No online play.
 
