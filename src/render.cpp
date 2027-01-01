@@ -1,11 +1,14 @@
 #include "render.h"
 #include "scene.h"
 #include <d3d11.h>
+#include <dxgi1_6.h>
 #include <d3dcompiler.h>
 #include <algorithm>
 #include <cmath>
 template <class T> static void drop(T *&p) { if (p) { p->Release(); p = nullptr; } }
-int render_fb_textures;
+int render_fb_textures; std::wstring render_card; float render_ms;
+// Laptops have two graphics chips. Without this the game runs on the slow one. (These two names are read by the NVIDIA and AMD drivers.)
+extern "C" { __declspec(dllexport) DWORD NvOptimusEnablement = 1; __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1; }
 static const char HLSL[] = R"(
 cbuffer C : register(b0) { float4 rect, uvr, lim, misc, tint, gap; };
 Texture2D tx : register(t0); SamplerState ss : register(s0);
@@ -77,26 +80,27 @@ float diff(float4 a, float4 b) { float3 d = abs(a.rgb - b.rgb); return dot(d, fl
 float4 smooth_figure(uint3 m, float2 uv, int4 lim) {                         // bilinear, without a dark edge around the figure
     float2 p = uv - 0.5; int2 q = (int2)floor(p); float2 f = p - q;
     return lerp(lerp(pick(m, q, lim), pick(m, q + int2(1, 0), lim), f.x), lerp(pick(m, q + int2(0, 1), lim), pick(m, q + int2(1, 1), lim), f.x), f.y); }
-float4 xbr_figure(uint3 m, float2 uv, int2 q, int4 lim) {                    // the xBR edge rule for the corner of the texel that this pixel is in
+float4 xbr_figure(uint3 m, float2 uv, int2 q, int4 lim, float w) {                    // the xBR edge rule for the corner of the texel that this pixel is in
     float2 f = uv - q; int2 s = f < 0.5 ? int2(-1, -1) : int2(1, 1); f = f < 0.5 ? 1 - f : f; int2 x = int2(s.x, 0), y = int2(0, s.y);
     float4 E = pick(m, q, lim), R = pick(m, q + x, lim), D = pick(m, q + y, lim), I = pick(m, q + s, lim);
     if (diff(E, R) < 1 && diff(E, D) < 1) return E;
     float4 L = pick(m, q - x, lim), U = pick(m, q - y, lim), C = pick(m, q + x - y, lim), G = pick(m, q + y - x, lim), R2 = pick(m, q + 2 * x, lim), D2 = pick(m, q + 2 * y, lim), I4 = pick(m, q + s + x, lim), I5 = pick(m, q + s + y, lim);
     float a = diff(E, C) + diff(E, G) + diff(I, D2) + diff(I, R2) + 4 * diff(D, R), b = diff(D, L) + diff(D, I5) + diff(R, I4) + diff(R, U) + 4 * diff(E, I);
-    if (a >= b) return E; float4 n = diff(E, R) <= diff(E, D) ? R : D; float w = max(fwidth(uv.x) + fwidth(uv.y), 0.05) * 0.5;
+    if (a >= b) return E; float4 n = diff(E, R) <= diff(E, D) ? R : D;
     return lerp(E, n, smoothstep(1.5 - w, 1.5 + w, f.x + f.y)); }
 float haze(float3 pos, float f) {
+    float far = saturate((pos.z - 200) / 800) * (1 - f * f); [branch] if (far <= 0) return 0;
     float t = pass_.z / 60.0; float3 q = pos / 420; float n = noise(q + float3(t * 0.10, t * 0.03, -t * 0.12)) * 0.65 + noise(q * 2.3 + float3(-t * 0.13, t * 0.05, t * 0.07)) * 0.35;
-    float low = saturate(pos.y / 400 + 0.35); return saturate((pos.z - 200) / 800) * (1 - f * f) * smoothstep(0.15, 0.75, n * (0.65 + 0.55 * low)); }
+    float low = saturate(pos.y / 400 + 0.35); return far * smoothstep(0.15, 0.75, n * (0.65 + 0.55 * low)); }
 O fx_ps(W i) {
     float3 c = i.c; bool semi = (i.m.x >> 25) & 1, direct = (i.m.x >> 28) & 1, flat_ = (i.e.x & 1) != 0; float lum = (i.e.x >> 16 & 255) / 255.0; float3 base = 0; float tint = max(max(i.c.r, i.c.g), i.c.b) / 128;
     float3 pos = i.iz.x > 0 ? float3((i.iz.yz + 160 * float2(1, 0.75) - cam.xy) / (i.iz.x * cam.z), 1 / i.iz.x) : float3(0, 0, 0); float3 nrm = cross(ddx(pos), ddy(pos));    // before any discard
-    float2 grad = fwidth(i.uv);
+    float2 grad = fwidth(i.uv);                                                                      // also before any branch: otherwise all figure filters run for every pixel
     if (direct) { uint d = fetch((int)floor(i.uv.x), (int)floor(i.uv.y)); c = float3(d & 31, (d >> 5) & 31, (d >> 10) & 31) * 8; }
     else if ((i.m.x >> 23) & 1) {
         int2 q = (int2)floor(i.uv + 0.0005); uint t = texel(i.m, q); float4 k = rgba(t);
-        if ((i.e.x & 8) && fx.w > 0) { int4 lim = int4(i.e.y & 255, (i.e.y >> 8) & 255, (i.e.y >> 16) & 255, (i.e.y >> 24) & 255); lim.zw = max(max(lim.zw - 1, lim.xy), min(q, lim.zw));
-            k = fx.w > 1 ? xbr_figure(i.m, i.uv + 0.0005, q, lim) : smooth_figure(i.m, i.uv, lim); if (k.a < 0.5) discard; k.rgb /= k.a; if (t == 0) t = 0x8000; }
+        [branch] if ((i.e.x & 8) && fx.w > 0) { int4 lim = int4(i.e.y & 255, (i.e.y >> 8) & 255, (i.e.y >> 16) & 255, (i.e.y >> 24) & 255); lim.zw = max(max(lim.zw - 1, lim.xy), min(q, lim.zw));
+            k = fx.w > 1 ? xbr_figure(i.m, i.uv + 0.0005, q, lim, max(grad.x + grad.y, 0.05) * 0.5) : smooth_figure(i.m, i.uv, lim); if (k.a < 0.5) discard; k.rgb /= k.a; if (t == 0) t = 0x8000; }
         if (t == 0) discard;
         base = k.rgb / 248; c = ((i.m.x >> 24) & 1) ? k.rgb : k.rgb * i.c / 128; semi = semi && (t & 0x8000); }
     if (pass_.x == 1 && semi) discard; if (pass_.x == 2 && !semi) discard;
@@ -108,8 +112,8 @@ O fx_ps(W i) {
         [loop] for (int n = 0; n < (int)fy.x; n++) { float4 l = light[n * 2]; float3 d = l.xyz - pos; float r = length(d), a = saturate(1 - r * r / (l.w * l.w)); a *= a; add += light[n * 2 + 1].rgb * a * (flat_ ? 0.8 : 0.35 + 0.65 * abs(dot(nrm, d / max(r, 1)))); }
         add /= max(1, max(max(add.r, add.g), add.b));
         float3 x = (base * 0.85 + c * 0.5) * add * (1 - 0.7 * f) * (1 - lum); c += (1 - saturate(c)) * (1 - exp(-x * (flat_ ? 0.9 : 1.15)));     // never beyond white, so the drawing stays visible
-        if (!flat_ && abs(nrm.y) > 0.5) { float s = 0; [loop] for (int n = 0; n < (int)fy.y; n++) { float4 b = blob[n]; float2 d = (pos.xz - b.xz) / float2(b.w, b.w * 0.85); s = max(s, saturate(1 - dot(d, d)) * saturate(1.6 - abs(pos.y - b.y) / 50)); } c *= 1 - fx.y * smoothstep(0, 0.75, s); }
-        if (i.f.x != 0 && pass_.y == 2) { float h = haze(float3(i.iz.yz / (512 * i.iz.x), pos.z), f) * (flat_ ? fx.x * 0.85 : 1); c = c * (1 - 0.6 * h) + float3(0.21, 0.26, 0.31) * h; } }
+        [branch] if (!flat_ && abs(nrm.y) > 0.5) { float s = 0; [loop] for (int n = 0; n < (int)fy.y; n++) { float4 b = blob[n]; float2 d = (pos.xz - b.xz) / float2(b.w, b.w * 0.85); s = max(s, saturate(1 - dot(d, d)) * saturate(1.6 - abs(pos.y - b.y) / 50)); } c *= 1 - fx.y * smoothstep(0, 0.75, s); }
+        [branch] if (i.f.x != 0 && pass_.y == 2) { float h = haze(float3(i.iz.yz / (512 * i.iz.x), pos.z), f) * (flat_ ? fx.x * 0.85 : 1); c = c * (1 - 0.6 * h) + float3(0.21, 0.26, 0.31) * h; } }
     float hit = (i.e.x >> 8 & 255) / 255.0 * fx.z; c = lerp(c, c * 0.35 + float3(1, 0.74, 0.42) * (0.32 + 0.9 * dot(c, float3(0.3, 0.6, 0.1))), hit);
     c = saturate(c); float keep = 0; uint abr = (i.m.x >> 26) & 3;
     if (semi) { keep = abr == 0 ? 0.5 : 1; if (abr == 0) c *= 0.5; if (abr == 3) c *= 0.25; }
@@ -139,7 +143,7 @@ float4 final_ps(T i) : SV_Target { float2 p = i.p.xy; float2 uv = i.uv; bool bar
 )";
 static ID3D11Device *dev; static ID3D11DeviceContext *ctx; static IDXGISwapChain *swap; static ID3D11RenderTargetView *back;
 static ID3D11VertexShader *bvs, *hvs; static ID3D11PixelShader *bps, *hps; static ID3D11InputLayout *lay;
-static ID3D11Buffer *cb0, *cb1, *vb; static ID3D11SamplerState *lin; static ID3D11BlendState *bl_none, *bl_alpha, *bl_dual, *bl_sub, *bl_add;
+static ID3D11Buffer *cb0, *cb1[6], *vb; static ID3D11SamplerState *lin; static ID3D11BlendState *bl_none, *bl_alpha, *bl_dual, *bl_sub, *bl_add;
 static ID3D11RasterizerState *rs, *rs_clip; static ID3D11Texture2D *t_low, *t_vram, *t_hi, *t_side, *t_ui, *t_cross;
 static ID3D11ShaderResourceView *s_low, *s_vram, *s_hi, *s_side, *s_ui, *s_cross; static ID3D11RenderTargetView *r_hi, *r_side;
 static int win_w, win_h, ui_w, ui_h; static float S;     // S = internal pixels per original pixel, 0 = off
@@ -151,30 +155,43 @@ constexpr int SW = 320 + 2 * WIDE_M;                     // widescreen canvas: p
 struct Vtx { float x, y, r, g, b, u, v, w, iz, fa, fb, sx, sy; u32 m0, m1, m2, flags, uv; };
 constexpr int VMAX = 3 * 8192;
 
+// How long the graphics card works on a frame. The answers come a few frames later, without waiting for them.
+static struct { ID3D11Query *off, *a, *b; bool asked; } clocks[8]; static int clock_at; static bool clock_on;
+static void clock_start() {
+    if (clock_on) return; auto &c = clocks[clock_at]; if (!c.b) return;
+    if (c.asked) { D3D11_QUERY_DATA_TIMESTAMP_DISJOINT d; UINT64 t0, t1; if (ctx->GetData(c.off, &d, sizeof d, D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) return;
+        if (!d.Disjoint && d.Frequency && ctx->GetData(c.a, &t0, 8, 0) == S_OK && ctx->GetData(c.b, &t1, 8, 0) == S_OK && t1 >= t0) render_ms = (float)((t1 - t0) * 1000. / d.Frequency); c.asked = false; }
+    ctx->Begin(c.off); ctx->End(c.a); clock_on = true; }
+static void clock_stop() { if (!clock_on) return; auto &c = clocks[clock_at]; ctx->End(c.b); ctx->End(c.off); c.asked = true; clock_on = false; clock_at = (clock_at + 1) % std::size(clocks); }
+
 struct Hi : GpuSink {
     std::vector<Vtx> q; std::vector<RECT> dirty; RECT cl{ 0, 0, FBW, FBH }; int kind = 0; bool filling = false, side_only = false;   // kind 1 = subtractive
     void upload() { ctx->OMSetRenderTargets(0, nullptr, nullptr);
         for (auto &r : dirty) { D3D11_BOX b{ (UINT)r.left, (UINT)r.top, 0, (UINT)r.right, (UINT)r.bottom, 1 }; ctx->UpdateSubresource(t_vram, 0, &b, vram + r.top * 1024 + r.left, 2048, 0); }
         dirty.clear(); }
     void constants() {                                     // what scene.cpp found out, for fx_ps
-        static const float HAZE[3] = { 0, .5f, 1 }, DARK[3] = { 0, .4f, .68f }, HIT[3] = { 0, .6f, 1 }; struct { float cam[4], fx[4], fy[4], light[16][4], blob[16][4]; } k{};
+        static const float HAZE[3] = { 0, .5f, 1 }, DARK[3] = { 0, .4f, .68f }, HIT[3] = { 0, .6f, 1 }; struct { float cam[4], fx[4], fy[4], light[16][4], blob[16][4]; } k{}; static decltype(k) had; static bool any;
         memcpy(k.cam, scene.cam, 12); k.fx[0] = HAZE[effects.sprite_fog]; k.fx[1] = DARK[effects.shadows]; k.fx[2] = HIT[effects.hit]; k.fx[3] = (float)effects.filter; k.fy[0] = (float)scene.lights; k.fy[1] = (float)scene.blobs;
-        memcpy(k.light, scene.light, sizeof scene.light); memcpy(k.blob, scene.blob, sizeof scene.blob); ctx->UpdateSubresource(cb2, 0, nullptr, &k, 0, 0); ctx->PSSetConstantBuffers(2, 1, &cb2); }
+        memcpy(k.light, scene.light, sizeof scene.light); memcpy(k.blob, scene.blob, sizeof scene.blob); if (!any || memcmp(&had, &k, sizeof k)) { ctx->UpdateSubresource(cb2, 0, nullptr, &k, 0, 0); had = k; any = true; } ctx->PSSetConstantBuffers(2, 1, &cb2); }
     void flush() {
-        if (q.empty()) return; if (!dirty.empty()) upload();
+        if (q.empty()) return; clock_start(); if (!dirty.empty()) upload();
         ID3D11ShaderResourceView *none = nullptr; ctx->PSSetShaderResources(0, 1, &none);
         auto sc = [](LONG v) { return (LONG)std::floor(v * S + 0.5f); }; ctx->RSSetState(rs_clip);
         const bool fx = effects.draw(); if (fx) constants(); ctx->IASetInputLayout(fx ? xlay : lay); UINT st = sizeof(Vtx), of = 0; ctx->IASetVertexBuffers(0, 1, &vb, &st, &of); ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        ctx->VSSetShader(fx ? xvs : hvs, nullptr, 0); ctx->PSSetShader(fx ? xps : hps, nullptr, 0); ctx->VSSetConstantBuffers(1, 1, &cb1); ctx->PSSetConstantBuffers(1, 1, &cb1); ctx->PSSetShaderResources(1, 1, &s_vram);
+        ctx->VSSetShader(fx ? xvs : hvs, nullptr, 0); ctx->PSSetShader(fx ? xps : hps, nullptr, 0); ctx->PSSetShaderResources(1, 1, &s_vram);
         bool side = r_side && !filling && cl.left % 320 == 0 && cl.left < 640 && cl.right - cl.left >= 319 && cl.right - cl.left <= 320 && cl.bottom <= 256;
-        float vw = FBW, vh = FBH, shift = 0;
-        auto to = [&](bool sides) { int pg = cl.left / 320; vw = sides ? 2 * SW : FBW; vh = sides ? 240 : FBH; shift = sides ? WIDE_M + pg * 2 * WIDE_M : 0; RECT c = sides ? RECT{ sc(pg * SW), cl.top == 40 ? 0 : sc(cl.top), sc(pg * SW + SW), sc(cl.bottom) } : RECT{ sc(cl.left), sc(cl.top), sc(cl.right), sc(cl.bottom) };
+        float vw = FBW, vh = FBH, shift = 0; const int pg = cl.left / 320;
+        // part 0 = the picture; 1, 2 = the left and right strip of the wide canvas. Its middle is never shown, so it is not drawn either.
+        auto to = [&](int part) { const bool sides = part > 0; vw = sides ? 2 * SW : FBW; vh = sides ? 240 : FBH; shift = sides ? WIDE_M + pg * 2 * WIDE_M : 0; RECT c{ sc(cl.left), sc(cl.top), sc(cl.right), sc(cl.bottom) };
+            if (sides) { const LONG x = pg * SW; c = { part == 1 ? sc(x) : sc(x + WIDE_M + 320) - 1, cl.top == 40 ? 0 : sc(cl.top), part == 1 ? sc(x + WIDE_M) + 1 : sc(x + SW), sc(cl.bottom) }; }
             D3D11_VIEWPORT vp{ 0, 0, vw * S, vh * S, 0, 1 }; ctx->OMSetRenderTargets(1, sides ? &r_side : &r_hi, nullptr); ctx->RSSetViewports(1, &vp); ctx->RSSetScissorRects(1, &c); };
+        auto in = [&](int part, size_t at, size_t n) { if (!part) return true; const float l = pg * 320 + 1.f, r = pg * 320 + 319.f; for (size_t i = at; i < at + n; i++) if (part == 1 ? !(q[i].x > l) : !(q[i].x < r)) return true; return false; };     // does it touch this strip?
         for (size_t i = 0; i < q.size(); i += VMAX) { UINT n = (UINT)std::min<size_t>(VMAX, q.size() - i); D3D11_MAPPED_SUBRESOURCE m;
             if (FAILED(ctx->Map(vb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) break; memcpy(m.pData, &q[i], n * sizeof(Vtx)); ctx->Unmap(vb, 0);
-            auto pass = [&](u32 p, ID3D11BlendState *b, UINT at, UINT cnt) { struct { float s[4]; u32 p[4]; } k{ { 2 / vw, 2 / vh, shift, 0 }, { p, (u32)graphics.fog, (u32)(cpu.cycles / (CPU_HZ / 60)), 0 } }; ctx->UpdateSubresource(cb1, 0, nullptr, &k, 0, 0); ctx->OMSetBlendState(b, nullptr, ~0u); ctx->Draw(cnt, at); };
-            for (int k = side_only; k <= (int)side; k++) { to(k); if (!kind) pass(0, bl_dual, 0, n);
-            else for (UINT t = 0; t < n; t += 3) { if (q[i + t].m0 & HI_TEX) pass(1, bl_none, t, 3); pass(2, bl_sub, t, 3); } } }
+            auto pass = [&](u32 p, ID3D11BlendState *b, UINT at, UINT cnt) { struct K { float s[4]; u32 p[4]; } k{ { 2 / vw, 2 / vh, shift, 0 }, { p, (u32)graphics.fog, (u32)(cpu.cycles / (CPU_HZ / 60)), 0 } }; static K had[6]; const int c = (vh == 240 ? 3 : 0) + p;
+                if (memcmp(&had[c], &k, sizeof k)) { ctx->UpdateSubresource(cb1[c], 0, nullptr, &k, 0, 0); had[c] = k; } ctx->VSSetConstantBuffers(1, 1, &cb1[c]); ctx->PSSetConstantBuffers(1, 1, &cb1[c]); ctx->OMSetBlendState(b, nullptr, ~0u); ctx->Draw(cnt, at); };
+            for (int part = side_only; part <= (side ? 2 : 0); part++) { if (!in(part, i, n)) continue; to(part); if (!kind) pass(0, bl_dual, 0, n);
+            else for (UINT t = 0; t < n; t += 3) { if (!in(part, i + t, 3)) continue; if (q[i + t].m0 & HI_TEX) pass(1, bl_none, t, 3); pass(2, bl_sub, t, 3); } } }
         q.clear();
     }
     void clip(int x0, int y0, int x1, int y1) override { RECT r{ std::min(x0, FBW), std::min(y0, FBH), std::min(x1 + 1, FBW), std::min(y1 + 1, FBH) }; if (!EqualRect(&r, &cl)) { flush(); cl = r; } }
@@ -223,12 +240,18 @@ void render_resize(int w, int h) {
     if (!swap || w < 1 || h < 1 || (w == win_w && h == win_h)) return; win_w = w; win_h = h; ctx->OMSetRenderTargets(0, nullptr, nullptr); drop(back);
     swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0); ID3D11Texture2D *t = nullptr; if (SUCCEEDED(swap->GetBuffer(0, __uuidof(ID3D11Texture2D), (void **)&t))) { dev->CreateRenderTargetView(t, nullptr, &back); drop(t); }
 }
+static IDXGIAdapter1 *fastest() {                         // the strongest graphics card, also when the screen is connected to another one
+    IDXGIFactory1 *f = nullptr; IDXGIFactory6 *f6 = nullptr; IDXGIAdapter1 *a = nullptr; if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void **)&f))) return nullptr;
+    if (SUCCEEDED(f->QueryInterface(__uuidof(IDXGIFactory6), (void **)&f6))) { if (FAILED(f6->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, __uuidof(IDXGIAdapter1), (void **)&a))) a = nullptr; drop(f6); }
+    DXGI_ADAPTER_DESC1 d{}; if (a && (FAILED(a->GetDesc1(&d)) || d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) drop(a); drop(f); return a; }
 bool render_init(HWND wnd, std::string &err) {
     DXGI_SWAP_CHAIN_DESC sd{}; sd.BufferCount = 2; sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; sd.OutputWindow = wnd; sd.SampleDesc.Count = 1; sd.Windowed = TRUE;
     HRESULT h = E_FAIL; const D3D_FEATURE_LEVEL fl[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
+    if (IDXGIAdapter1 *card = fastest()) { sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; h = D3D11CreateDeviceAndSwapChain(card, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, fl, 3, D3D11_SDK_VERSION, &sd, &swap, &dev, nullptr, &ctx); drop(card); }
     for (auto eff : { DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_SWAP_EFFECT_DISCARD }) for (auto drv : { D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP }) if (FAILED(h)) { sd.SwapEffect = eff; h = D3D11CreateDeviceAndSwapChain(nullptr, drv, nullptr, 0, fl, 3, D3D11_SDK_VERSION, &sd, &swap, &dev, nullptr, &ctx); }
     if (FAILED(h)) { char b[64]; snprintf(b, sizeof b, "Direct3D 11 (0x%08lx)", (unsigned long)h); err = b; return false; }
-    IDXGIDevice1 *gd = nullptr; if (SUCCEEDED(dev->QueryInterface(__uuidof(IDXGIDevice1), (void **)&gd))) { gd->SetMaximumFrameLatency(1); drop(gd); }
+    IDXGIDevice1 *gd = nullptr; if (SUCCEEDED(dev->QueryInterface(__uuidof(IDXGIDevice1), (void **)&gd))) { gd->SetMaximumFrameLatency(1); IDXGIAdapter *ad = nullptr; DXGI_ADAPTER_DESC d{}; if (SUCCEEDED(gd->GetAdapter(&ad)) && SUCCEEDED(ad->GetDesc(&d))) { d.Description[127] = 0; render_card = d.Description; } drop(ad); drop(gd); }
+    for (auto &c : clocks) { D3D11_QUERY_DESC q{ D3D11_QUERY_TIMESTAMP_DISJOINT, 0 }; dev->CreateQuery(&q, &c.off); q.Query = D3D11_QUERY_TIMESTAMP; dev->CreateQuery(&q, &c.a); if (!c.off || !c.a || FAILED(dev->CreateQuery(&q, &c.b))) c.b = nullptr; }
     IDXGIFactory *fac = nullptr; if (SUCCEEDED(swap->GetParent(__uuidof(IDXGIFactory), (void **)&fac))) { fac->MakeWindowAssociation(wnd, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES); drop(fac); }
     ID3DBlob *a = nullptr, *b = nullptr, *c = nullptr, *d = nullptr;
     if (!shader("blit_vs", "vs_4_0", &a, err) || !shader("blit_ps", "ps_4_0", &b, err) || !shader("hi_vs", "vs_4_0", &c, err) || !shader("hi_ps", "ps_4_0", &d, err)) return false;
@@ -240,7 +263,7 @@ bool render_init(HWND wnd, std::string &err) {
     dev->CreateVertexShader(a->GetBufferPointer(), a->GetBufferSize(), nullptr, &xvs); dev->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &xps); dev->CreateVertexShader(c->GetBufferPointer(), c->GetBufferSize(), nullptr, &fvs);
     dev->CreateInputLayout(il, 7, a->GetBufferPointer(), a->GetBufferSize(), &xlay); drop(a); drop(b); drop(c);
     for (auto [name, ps] : { std::pair<const char *, ID3D11PixelShader **>{ "bright_ps", &p_bright }, { "down_ps", &p_down }, { "up_ps", &p_up }, { "final_ps", &p_final } }) { if (!shader(name, "ps_4_0", &d, err)) return false; dev->CreatePixelShader(d->GetBufferPointer(), d->GetBufferSize(), nullptr, ps); drop(d); }
-    D3D11_BUFFER_DESC bd{}; bd.ByteWidth = 96; bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER; dev->CreateBuffer(&bd, nullptr, &cb0); bd.ByteWidth = 32; dev->CreateBuffer(&bd, nullptr, &cb1); bd.ByteWidth = 560; dev->CreateBuffer(&bd, nullptr, &cb2); bd.ByteWidth = 80; dev->CreateBuffer(&bd, nullptr, &cb3);
+    D3D11_BUFFER_DESC bd{}; bd.ByteWidth = 96; bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER; dev->CreateBuffer(&bd, nullptr, &cb0); bd.ByteWidth = 32; for (auto &c : cb1) dev->CreateBuffer(&bd, nullptr, &c); bd.ByteWidth = 560; dev->CreateBuffer(&bd, nullptr, &cb2); bd.ByteWidth = 80; dev->CreateBuffer(&bd, nullptr, &cb3);
     bd.ByteWidth = VMAX * sizeof(Vtx); bd.BindFlags = D3D11_BIND_VERTEX_BUFFER; bd.Usage = D3D11_USAGE_DYNAMIC; bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE; dev->CreateBuffer(&bd, nullptr, &vb);
     D3D11_SAMPLER_DESC sm{}; sm.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP; dev->CreateSamplerState(&sm, &lin);
     D3D11_RASTERIZER_DESC rd{}; rd.FillMode = D3D11_FILL_SOLID; rd.CullMode = D3D11_CULL_NONE; dev->CreateRasterizerState(&rd, &rs); rd.ScissorEnable = TRUE; dev->CreateRasterizerState(&rd, &rs_clip);
@@ -284,14 +307,14 @@ static void finish(const Picture &p, bool scene3d, int lines, float strips) {   
     ctx->VSSetShader(bvs, nullptr, 0); ctx->PSSetShader(bps, nullptr, 0);
 }
 bool render_present(const Picture &p) {
-    if (S) hi.flush(); if (!back) return true; Display d = gpu_display(); d.w = std::min(d.w, FBW); d.h = std::min(d.h, FBH);
+    if (S) hi.flush(); clock_start(); if (!back) return true; Display d = gpu_display(); d.w = std::min(d.w, FBW); d.h = std::min(d.h, FBH);
     bool sides = p.side > 0 && gpu_side_level > 0 && d.w == 320 && d.y == 0 && d.x % 320 == 0 && d.x < 640;
     bool use_hi = S && d.x + d.w <= FBW && d.y + d.h <= FBH;
     if (!use_hi) { static std::vector<u32> px(FBW * FBH); for (int y = 0; y < d.h; y++) for (int x = 0; x < d.w; x++) { u16 v = vram[((d.y + y) & 1023) << 10 | ((d.x + x) & 1023)]; auto e = [](u32 c) { return c << 3 | c >> 2; }; px[y * FBW + x] = e(v & 31) | e(v >> 5 & 31) << 8 | e(v >> 10 & 31) << 16 | 0xff000000; }
         if (sides) for (int y = 0; y < 240; y++) for (int x = 0; x < 2 * WIDE_M; x++) { u16 v = wide_side[d.x / 320][y][x]; auto e = [](u32 c) { return c << 3 | c >> 2; }; px[y * FBW + 320 + x] = e(v & 31) | e(v >> 5 & 31) << 8 | e(v >> 10 & 31) << 16 | 0xff000000; }
         D3D11_BOX b{ 0, 0, 0, (UINT)(sides ? 320 + 2 * WIDE_M : d.w), (UINT)d.h, 1 }; ctx->OMSetRenderTargets(0, nullptr, nullptr); ctx->UpdateSubresource(t_low, 0, &b, px.data(), FBW * 4, 0); }
     if (p.ui && (p.ui_changed || !t_ui)) { int w = p.ui_at.right - p.ui_at.left, h = p.ui_at.bottom - p.ui_at.top; if (!t_ui || w != ui_w || h != ui_h) { ui_w = w; ui_h = h; texture(w, h, DXGI_FORMAT_B8G8R8A8_UNORM, 0, t_ui, s_ui); } if (t_ui) ctx->UpdateSubresource(t_ui, 0, nullptr, p.ui, w * 4, 0); }
-    const bool scene3d = use_hi && effects.post() && scene.mix > 0, post = d.on && (p.scanlines || scene3d) && target(whole, win_w, win_h, DXGI_FORMAT_R8G8B8A8_UNORM); ID3D11RenderTargetView *to = post ? whole.r : back; if (!post && whole.r) { ctx->OMSetRenderTargets(0, nullptr, nullptr); drop(whole); for (auto &g : glows) drop(g); }
+    const bool scene3d = use_hi && effects.post() && scene.mix > 0, post = d.on && (p.scanlines || scene3d) && target(whole, win_w, win_h, DXGI_FORMAT_R8G8B8A8_UNORM); ID3D11RenderTargetView *to = post ? whole.r : back; if (!p.scanlines && !effects.post() && whole.r) { ctx->OMSetRenderTargets(0, nullptr, nullptr); drop(whole); for (auto &g : glows) drop(g); }
     ctx->OMSetRenderTargets(1, &to, nullptr); const float black[4] = { 0, 0, 0, 1 }; ctx->ClearRenderTargetView(to, black); D3D11_VIEWPORT vp{ 0, 0, (float)win_w, (float)win_h, 0, 1 }; ctx->RSSetViewports(1, &vp); ctx->RSSetState(rs);
     ctx->IASetInputLayout(nullptr); ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP); ctx->VSSetShader(bvs, nullptr, 0); ctx->PSSetShader(bps, nullptr, 0); ctx->VSSetConstantBuffers(0, 1, &cb0); ctx->PSSetConstantBuffers(0, 1, &cb0); ctx->PSSetSamplers(0, 1, &lin);
     float gw = p.game.right - p.game.left, gh = p.game.bottom - p.game.top; ctx->OMSetBlendState(bl_none, nullptr, ~0u);
@@ -305,5 +328,6 @@ bool render_present(const Picture &p) {
     ctx->OMSetBlendState(bl_alpha, nullptr, ~0u);
     for (int i = 0; i < p.crosses; i++) { auto &c = p.cross[i]; blit(s_cross, c.x - c.size / 2, c.y - c.size / 2, c.x + c.size / 2, c.y + c.size / 2, 0, 0, 64, 64, 64, 64, 0, 0, c.r, c.g, c.b); }
     if (p.ui && s_ui) blit(s_ui, p.ui_at.left, p.ui_at.top, p.ui_at.right, p.ui_at.bottom, 0, 0, ui_w, ui_h, ui_w, ui_h, 0, 0, 1, 1, 1);
+    clock_stop();
     HRESULT h = swap->Present(p.sync, 0); return h != DXGI_ERROR_DEVICE_REMOVED && h != DXGI_ERROR_DEVICE_RESET;
 }
