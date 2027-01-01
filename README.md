@@ -14,7 +14,7 @@
 
 Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
-**New in 1.4.1:** on laptops with two graphics chips the game now uses the fast one, and the picture takes less work to draw. The Picture page shows which graphics card is in use.
+**New in 1.4.1:** on laptops with two graphics chips the game now uses the fast one, and the picture takes less work to draw. The Graphical settings page shows which graphics card is in use.
 
 **New in 1.4:** optional [visual effects](#visual-effects): light from shots and explosions, glow, shadows, smoother enemies and more, each with its own switch. You can turn off the white screen flash when shooting. All picture settings now have their own page in the F1 menu. The effects are off until you choose them. To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
 
@@ -64,7 +64,7 @@ Left: the original arcade picture. Right: widescreen with the enhanced picture.
 
 **Settings menu in the game (F1)**
 - Free Play, difficulty, lives, blood, demo sound, stages, number of players
-- Picture, controls, volume and reverb
+- Graphics, controls, volume and reverb
 - Faster start-up test
 - All settings are saved
 
@@ -162,11 +162,11 @@ Changes are saved when you close the menu.
 | **Stages** | End after 6 stages, or Endless. Works after **Restart game**. |
 | **Number of players** | A cabinet for 2 or 3 players. Works after **Restart game**. |
 
-### Picture
+### Graphical settings
 
-Choose **Picture** in the menu to open this page. Esc (B on a controller) goes back.
+Choose **Graphical settings** in the menu to open this page. Esc (B on a controller) goes back.
 
-![The picture page](screenshots/picture.jpg)
+![The graphical settings page](screenshots/picture.jpg)
 
 | Setting | What it does |
 |---|---|
@@ -231,7 +231,7 @@ The effects only change the picture. Aiming, hits, speed, sound, the status bar 
 | Setting | What it does |
 |---|---|
 | **Fast start-up test** | Runs the cabinet's start-up test faster. |
-| **Cabinet factory settings** | Resets the game settings (the first table) and restarts the game. Select it twice to confirm. Picture, controls and sound stay as they are. |
+| **Cabinet factory settings** | Resets the game settings (the first table) and restarts the game. Select it twice to confirm. Graphical settings, controls and sound stay as they are. |
 | **Restart game** | Restarts the arcade cabinet. |
 | **Resume** | Closes the menu. |
 | **Quit** | Closes the program. |
@@ -260,7 +260,7 @@ That is the start-up test of the cabinet. Wait until it is done.
 Choose a higher resolution. The first two options show mostly while the camera moves.
 
 **The game stutters with the visual effects on.**
-Open F1 › Picture. The bottom line shows which graphics card draws the picture and how many milliseconds the picture and the game take. Each must stay below 16 ms. If the picture takes longer, choose a lower Resolution (more than your screen has is not needed) or set All effects to Subtle. On a laptop, connect the charger.
+Open F1 › Graphical settings. The bottom line shows which graphics card draws the picture and how many milliseconds the picture and the game take. Each must stay below 16 ms. If the picture takes longer, choose a lower Resolution (more than your screen has is not needed) or set All effects to Subtle. On a laptop, connect the charger.
 
 **The game is slow.**
 Choose a lower resolution, set **All effects** to Off or Subtle, or set Fog to Smooth.

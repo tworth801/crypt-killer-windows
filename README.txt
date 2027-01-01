@@ -53,15 +53,17 @@ Shoot and Reload are for the player who uses the mouse.
 Settings are kept in cryptkiller.ini and cryptkiller.eep in the same folder.
 
 WIDESCREEN
-Press F1, choose "Picture" and set "Widescreen" to On to see more of the world
-on both sides. Nothing is stretched, and you can aim and hit enemies there.
+Press F1, choose "Graphical settings" and set "Widescreen" to On to see more of
+the world on both sides. Nothing is stretched, and you can aim and hit enemies
+there.
 Flat screens such as the logo and the stage select stay 4:3. Where the original
-scenery stops too early, the program fills it in. Off = the picture of the arcade cabinet.
+scenery stops too early, the program fills it in. Off = the picture of the
+arcade cabinet.
 
 ENHANCED PICTURE
-Press F1, choose "Picture" and set "Enhanced picture" to On. Off = the picture
-of the cabinet. Also choose a resolution higher than the original, or you will
-see no change.
+Press F1, choose "Graphical settings" and set "Enhanced picture" to On. Off =
+the picture of the cabinet. Also choose a resolution higher than the original,
+or you will see no change.
   Steady textures    stone, wood and floors no longer warp when you move
   Stable 3D          edges of walls and trees no longer jitter
   Fog                Original    = one shade per surface, like the cabinet
@@ -72,9 +74,9 @@ see no change.
 Aiming, hits, speed and sound do not change.
 
 SCREEN FLASH AND SCANLINES
-Both are on the page "Picture" in the F1 menu. "White screen flash when
-shooting" Off removes the flash of the arcade game. "Scanlines" adds fine dark
-lines, like an old screen.
+Both are on the page "Graphical settings" in the F1 menu. "White screen flash
+when shooting" Off removes the flash of the arcade game. "Scanlines" adds fine
+dark lines, like an old screen.
 
 REVERB
 The cabinet has a separate effects chip that puts a soft echo behind music,

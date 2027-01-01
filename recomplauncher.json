@@ -42,7 +42,7 @@
       "id": "resolution",
       "label": "Resolution",
       "help": "How sharp the 3D scenery is drawn.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Match my screen", "set": {"CryptKiller/Resolution": "-1"}},
         {"label": "240 lines (original)", "set": {"CryptKiller/Resolution": "0"}},
@@ -58,7 +58,7 @@
       "id": "widescreen",
       "label": "Widescreen",
       "help": "Shows more of the world on the left and right, without stretching.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Off (original 4:3)", "set": {"CryptKiller/Widescreen": "0"}},
         {"label": "On", "set": {"CryptKiller/Widescreen": "1"}}
@@ -69,7 +69,7 @@
       "id": "fullscreen",
       "label": "Full Screen",
       "help": "In Big Picture mode the game always starts full screen.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Off", "set": {"CryptKiller/Fullscreen": "0"}},
         {"label": "On", "set": {"CryptKiller/Fullscreen": "1"}}
@@ -80,7 +80,7 @@
       "id": "sync",
       "label": "Match Screen Refresh",
       "help": "Steadier motion on 60, 120 and 240 Hz screens. The game then runs at most 0.3% faster than the cabinet.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Off", "set": {"CryptKiller/ScreenSync": "0"}},
         {"label": "On", "set": {"CryptKiller/ScreenSync": "1"}}
@@ -91,7 +91,7 @@
       "id": "enhanced",
       "label": "Enhanced Picture",
       "help": "Master switch for Steady Textures, Stable 3D, Fog and all Visual Effects. Needs a resolution above the original.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Off (arcade)", "set": {"CryptKiller/Enhanced": "0"}},
         {"label": "On", "set": {"CryptKiller/Enhanced": "1"}}
@@ -102,7 +102,7 @@
       "id": "textures",
       "label": "Steady Textures",
       "help": "Walls and floors no longer warp when the camera moves.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "when": {"CryptKiller/Enhanced": "1"},
       "choices": [
         {"label": "Off", "set": {"CryptKiller/SteadyTextures": "0"}},
@@ -114,7 +114,7 @@
       "id": "stable",
       "label": "Stable 3D",
       "help": "Edges of walls and trees no longer jitter.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "when": {"CryptKiller/Enhanced": "1"},
       "choices": [
         {"label": "Off", "set": {"CryptKiller/Stable3D": "0"}},
@@ -126,7 +126,7 @@
       "id": "fog",
       "label": "Fog",
       "help": "Smooth has no hard steps. Atmospheric adds slowly drifting haze.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "when": {"CryptKiller/Enhanced": "1"},
       "choices": [
         {"label": "Original", "set": {"CryptKiller/Fog": "0"}},
@@ -139,7 +139,7 @@
       "id": "pixels",
       "label": "Picture at Original Resolution",
       "help": "Only matters when Resolution is set to original.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Sharp", "set": {"CryptKiller/SmoothScaling": "0"}},
         {"label": "Smooth", "set": {"CryptKiller/SmoothScaling": "1"}}
@@ -150,7 +150,7 @@
       "id": "shotflash",
       "label": "White Screen Flash When Shooting",
       "help": "The arcade game flashes the whole screen with every shot.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Off", "set": {"CryptKiller/ShotFlash": "0"}},
         {"label": "On", "set": {"CryptKiller/ShotFlash": "1"}}
@@ -161,7 +161,7 @@
       "id": "scanlines",
       "label": "Scanlines",
       "help": "Fine dark lines, like the screen of an arcade cabinet.",
-      "group": "Picture",
+      "group": "Graphical Settings",
       "choices": [
         {"label": "Off", "set": {"CryptKiller/Scanlines": "0"}},
         {"label": "Light", "set": {"CryptKiller/Scanlines": "1"}},
