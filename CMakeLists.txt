@@ -1,7 +1,7 @@
 # Windows: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw64.cmake && cmake --build build
 # (or a native MinGW-w64 GCC 13+ on Windows, without the toolchain file)
 cmake_minimum_required(VERSION 3.16)
-project(CryptKiller VERSION 1.4 LANGUAGES C CXX)
+project(CryptKiller VERSION 1.4.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)

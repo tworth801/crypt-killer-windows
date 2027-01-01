@@ -14,6 +14,8 @@
 
 Download the zip from the [latest release](https://github.com/tworth801/crypt-killer-windows/releases/latest).
 
+**New in 1.4.1:** on laptops with two graphics chips the game now uses the fast one, and the picture takes less work to draw. The Picture page shows which graphics card is in use.
+
 **New in 1.4:** optional [visual effects](#visual-effects): light from shots and explosions, glow, shadows, smoother enemies and more, each with its own switch. You can turn off the white screen flash when shooting. All picture settings now have their own page in the F1 menu. The effects are off until you choose them. To update, replace only `CryptKiller.exe`; your game files and settings stay as they are.
 
 **New in 1.3:** choose your own keys and mouse buttons for Shoot, Reload, Start and Insert coin, in the F1 menu or in `cryptkiller.ini`. Handy for light guns and arcade controls. See [Your own keys](#your-own-keys).
@@ -256,6 +258,9 @@ That is the start-up test of the cabinet. Wait until it is done.
 
 **I turned on Enhanced picture but see no difference.**
 Choose a higher resolution. The first two options show mostly while the camera moves.
+
+**The game stutters with the visual effects on.**
+Open F1 › Picture. The bottom line shows which graphics card draws the picture and how many milliseconds the picture and the game take. Each must stay below 16 ms. If the picture takes longer, choose a lower Resolution (more than your screen has is not needed) or set All effects to Subtle. On a laptop, connect the charger.
 
 **The game is slow.**
 Choose a lower resolution, set **All effects** to Off or Subtle, or set Fog to Smooth.
