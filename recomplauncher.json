@@ -90,7 +90,7 @@
     {
       "id": "enhanced",
       "label": "Enhanced Picture",
-      "help": "Turns on the three options below. Needs a resolution above the original.",
+      "help": "Master switch for Steady Textures, Stable 3D, Fog and all Visual Effects. Needs a resolution above the original.",
       "group": "Picture",
       "choices": [
         {"label": "Off (arcade)", "set": {"CryptKiller/Enhanced": "0"}},
@@ -145,6 +145,172 @@
         {"label": "Smooth", "set": {"CryptKiller/SmoothScaling": "1"}}
       ],
       "defaults": {"CryptKiller/SmoothScaling": "0"}
+    },
+    {
+      "id": "shotflash",
+      "label": "White Screen Flash When Shooting",
+      "help": "The arcade game flashes the whole screen with every shot.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/ShotFlash": "0"}},
+        {"label": "On", "set": {"CryptKiller/ShotFlash": "1"}}
+      ],
+      "defaults": {"CryptKiller/ShotFlash": "1"}
+    },
+    {
+      "id": "scanlines",
+      "label": "Scanlines",
+      "help": "Fine dark lines, like the screen of an arcade cabinet.",
+      "group": "Picture",
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Scanlines": "0"}},
+        {"label": "Light", "set": {"CryptKiller/Scanlines": "1"}},
+        {"label": "Strong", "set": {"CryptKiller/Scanlines": "2"}}
+      ],
+      "defaults": {"CryptKiller/Scanlines": "0"}
+    },
+    {
+      "id": "figurefog",
+      "label": "Fog on Enemies",
+      "help": "The fog and haze also cover enemies and objects in the distance.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/FigureFog": "0"}},
+        {"label": "Low", "set": {"CryptKiller/FigureFog": "1"}},
+        {"label": "High", "set": {"CryptKiller/FigureFog": "2"}}
+      ],
+      "defaults": {"CryptKiller/FigureFog": "0"}
+    },
+    {
+      "id": "shadows",
+      "label": "Shadows Under Enemies",
+      "help": "A soft dark spot on the ground where they stand.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/ContactShadows": "0"}},
+        {"label": "Low", "set": {"CryptKiller/ContactShadows": "1"}},
+        {"label": "High", "set": {"CryptKiller/ContactShadows": "2"}}
+      ],
+      "defaults": {"CryptKiller/ContactShadows": "0"}
+    },
+    {
+      "id": "figurefilter",
+      "label": "Enemy Pictures",
+      "help": "How enemies and objects are enlarged.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Original", "set": {"CryptKiller/FigureFilter": "0"}},
+        {"label": "Smooth", "set": {"CryptKiller/FigureFilter": "1"}},
+        {"label": "Sharp (xBR)", "set": {"CryptKiller/FigureFilter": "2"}}
+      ],
+      "defaults": {"CryptKiller/FigureFilter": "0"}
+    },
+    {
+      "id": "muzzle",
+      "label": "Light From Your Shots",
+      "help": "Every shot lights up the walls and the floor for a moment.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/MuzzleLight": "0"}},
+        {"label": "Low", "set": {"CryptKiller/MuzzleLight": "1"}},
+        {"label": "High", "set": {"CryptKiller/MuzzleLight": "2"}}
+      ],
+      "defaults": {"CryptKiller/MuzzleLight": "0"}
+    },
+    {
+      "id": "glowlights",
+      "label": "Light From Fire and Explosions",
+      "help": "Explosions, sparks and fire throw coloured light on what is near.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/GlowLights": "0"}},
+        {"label": "Low", "set": {"CryptKiller/GlowLights": "1"}},
+        {"label": "High", "set": {"CryptKiller/GlowLights": "2"}}
+      ],
+      "defaults": {"CryptKiller/GlowLights": "0"}
+    },
+    {
+      "id": "hitflash",
+      "label": "Enemies Light Up When Hit",
+      "help": "The enemy that you hit lights up for a moment.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/HitFlash": "0"}},
+        {"label": "Low", "set": {"CryptKiller/HitFlash": "1"}},
+        {"label": "High", "set": {"CryptKiller/HitFlash": "2"}}
+      ],
+      "defaults": {"CryptKiller/HitFlash": "0"}
+    },
+    {
+      "id": "bloom",
+      "label": "Glow (Bloom)",
+      "help": "Bright fire, sparks and explosions get a soft glow.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Bloom": "0"}},
+        {"label": "Low", "set": {"CryptKiller/Bloom": "1"}},
+        {"label": "High", "set": {"CryptKiller/Bloom": "2"}}
+      ],
+      "defaults": {"CryptKiller/Bloom": "0"}
+    },
+    {
+      "id": "film",
+      "label": "Film Colours",
+      "help": "Softer highlights and deeper colours (ACES).",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/FilmColours": "0"}},
+        {"label": "Low", "set": {"CryptKiller/FilmColours": "1"}},
+        {"label": "High", "set": {"CryptKiller/FilmColours": "2"}}
+      ],
+      "defaults": {"CryptKiller/FilmColours": "0"}
+    },
+    {
+      "id": "vignette",
+      "label": "Dark Corners (Vignette)",
+      "help": "The corners of the picture are a little darker.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/Vignette": "0"}},
+        {"label": "Low", "set": {"CryptKiller/Vignette": "1"}},
+        {"label": "High", "set": {"CryptKiller/Vignette": "2"}}
+      ],
+      "defaults": {"CryptKiller/Vignette": "0"}
+    },
+    {
+      "id": "shake",
+      "label": "Screen Shake",
+      "help": "A short shake when a player is hit or something big explodes. Aiming stays the same.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/ScreenShake": "0"}},
+        {"label": "Low", "set": {"CryptKiller/ScreenShake": "1"}},
+        {"label": "High", "set": {"CryptKiller/ScreenShake": "2"}}
+      ],
+      "defaults": {"CryptKiller/ScreenShake": "0"}
+    },
+    {
+      "id": "split",
+      "label": "Colour Split at the Edges",
+      "help": "Red and blue shift apart for a moment, together with the shake.",
+      "group": "Visual Effects",
+      "when": {"CryptKiller/Enhanced": "1"},
+      "choices": [
+        {"label": "Off", "set": {"CryptKiller/ColourSplit": "0"}},
+        {"label": "Low", "set": {"CryptKiller/ColourSplit": "1"}},
+        {"label": "High", "set": {"CryptKiller/ColourSplit": "2"}}
+      ],
+      "defaults": {"CryptKiller/ColourSplit": "0"}
     },
     {
       "id": "crosshair",
