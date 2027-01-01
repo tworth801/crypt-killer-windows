@@ -1,5 +1,6 @@
 // Adapter around MAME's GTE core (third_party/mame, BSD-3-Clause).
 #include "gq.h"
+#include "scene.h"
 #include "../third_party/mame/emu.h"
 #include "../third_party/mame/gte.h"
 static gte g;
@@ -14,7 +15,7 @@ static s16 lo(u32 v) { return (s16)v; } static s16 hi(u32 v) { return (s16)(v >>
 static void project(int n, bool sf) {                      // the same sum as RTPS, without rounding to whole pixels
     u32 xy[3], z[3]; for (int i = 0; i < n; i++) { xy[i] = g.getcp2dr(0, i * 2); z[i] = g.getcp2dr(0, i * 2 + 1); }
     u32 c[8]; for (int i = 0; i < 8; i++) c[i] = g.getcp2cr(0, i); double R[9] = { (double)lo(c[0]), (double)hi(c[0]), (double)lo(c[1]), (double)hi(c[1]), (double)lo(c[2]), (double)hi(c[2]), (double)lo(c[3]), (double)hi(c[3]), (double)lo(c[4]) };
-    double ofx = (s32)g.getcp2cr(0, 24) / 65536., ofy = (s32)g.getcp2cr(0, 25) / 65536., H = (u16)g.getcp2cr(0, 26);
+    double ofx = (s32)g.getcp2cr(0, 24) / 65536., ofy = (s32)g.getcp2cr(0, 25) / 65536., H = (u16)g.getcp2cr(0, 26); gte_centre[0] = (float)ofx; gte_centre[1] = (float)ofy; gte_centre[2] = (float)H;
     for (int i = 0; i < n; i++) { double v[3] = { (double)lo(xy[i]), (double)hi(xy[i]), (double)lo(z[i]) }, m[3]; for (int k = 0; k < 3; k++) m[k] = (s32)c[5 + k] + (R[k * 3] * v[0] + R[k * 3 + 1] * v[1] + R[k * 3 + 2] * v[2]) / 4096;
         side.pos[0] = side.pos[1]; side.pos[1] = side.pos[2]; side.ok[0] = side.ok[1]; side.ok[1] = side.ok[2]; bool ok = sf && m[2] > 0 && H < 2 * m[2]; side.ok[2] = ok;
         if (ok) { side.pos[2].x = (float)(ofx + m[0] * H / m[2]); side.pos[2].y = (float)(ofy + m[1] * H / m[2]); side.pos[2].z = (float)m[2]; } }

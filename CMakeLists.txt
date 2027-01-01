@@ -1,7 +1,7 @@
 # Windows: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw64.cmake && cmake --build build
 # (or a native MinGW-w64 GCC 13+ on Windows, without the toolchain file)
 cmake_minimum_required(VERSION 3.16)
-project(CryptKiller VERSION 1.3 LANGUAGES C CXX)
+project(CryptKiller VERSION 1.4 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -17,7 +17,7 @@ find_program(HOST_CC NAMES gcc cc REQUIRED)
 add_custom_command(OUTPUT ${GEN}/m68kops.c ${GEN}/m68kops.h
   COMMAND ${HOST_CC} -O1 -w -o ${GEN}/m68kmake ${M}/m68kmake.c
   COMMAND ${GEN}/m68kmake ${GEN} ${M}/m68k_in.c DEPENDS ${M}/m68kmake.c ${M}/m68k_in.c)
-add_library(board STATIC src/cpu.cpp src/gte.cpp src/board.cpp src/gpu.cpp src/sound.cpp src/settings.cpp
+add_library(board STATIC src/cpu.cpp src/gte.cpp src/board.cpp src/gpu.cpp src/sound.cpp src/settings.cpp src/scene.cpp
   third_party/mame/gte.cpp third_party/mame/tms57002.cpp third_party/mame/tms57kdec.cpp ${M}/m68kcpu.c ${M}/softfloat/softfloat.c ${GEN}/m68kops.c)
 target_include_directories(board PUBLIC src ${GEN} ${M} third_party/mame)
 if(WIN32)

@@ -8,6 +8,7 @@ struct Picture {
     const u32 *ui; RECT ui_at;                           // opaque-ish menu panel (premultiplied BGRA), or null
     bool ui_changed; float dim;
     int sync;                                            // wait for this many screen refreshes, 0 = do not wait
+    int scanlines;                                       // 0 = off, 1, 2 = stronger
     float side;                                          // widescreen strip on each side, as a part of the picture width
 };
 bool render_init(HWND, std::string &error);

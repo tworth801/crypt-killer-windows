@@ -1,5 +1,6 @@
 // GQ420 board: interrupts, DMA, timers, SCSI disk, EEPROM, inputs.
 #include "gq.h"
+#include "scene.h"
 #include <cstdlib>
 u8 ram[RAM_SIZE], bios[0x80000];
 Inputs inputs; u8 dip_switches = 0xfd;
@@ -189,8 +190,8 @@ static void dma_start(int n) {
     if (sync == 1) words *= (c.block >> 16) ? c.block >> 16 : 0x10000;
     s32 step = c.ctrl & 2 ? -4 : 4; u32 a = c.base & 0xffffff;
     if (n == 2 && sync == 2) {
-        int guard = 0;
-        while (guard++ < 0x40000) { u32 h = rw(a); u32 k = h >> 24;
+        int guard = 0; scene_scan(a);
+        while (guard++ < 0x40000) { u32 h = rw(a); u32 k = h >> 24; gpu_at = a; if (!k) scene_slot(a & 0xffffff);
             bool extra = k && extra_flag[(a & (RAM_SIZE - 1)) >> 2]; gpu_strips_only(extra);   // scenery added for widescreen
             for (u32 i = 1; i <= k; i++) { u32 q = ((a + i * 4) & (RAM_SIZE - 1)) >> 2; gpu_gp0(rw(a + i * 4), &exact[q], exact_kind[q]); }
             if (!extra) delay += k + 1; a = h & 0xffffff; if (a & 0x800000) break; }

@@ -103,6 +103,8 @@ struct GpuSink {
     virtual void after_write(int x, int y, int w, int h) = 0;
 };
 extern GpuSink *gpu_sink;
+extern u32 gpu_at;                      // where in RAM the command being drawn comes from
+extern struct Extra hi_extra;           // see scene.h: about the polygon that goes to the renderer now
 
 // ---- sound link (K056800) ----
 u8 snd_host_r(int r);

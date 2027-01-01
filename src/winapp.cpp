@@ -1,5 +1,6 @@
 // Windows program: window, controllers, mouse, keyboard, sound and the F1 settings menu.
 #include "render.h"
+#include "scene.h"
 #include "media.h"
 #include "settings.h"
 #include "sound.h"
@@ -16,13 +17,20 @@ static int client_w, client_h; static WINDOWPLACEMENT place{ sizeof place };
 
 // ---- program settings (cryptkiller.ini) ----
 struct Opt { const wchar_t *key, *old; int value; };       // old: name used by the Dutch test versions
-static struct { Opt res{ L"Resolution", L"Resolutie", 0 }, full{ L"Fullscreen", L"VolledigScherm", 0 }, smooth{ L"SmoothScaling", L"Zacht", 0 }, cross{ L"Crosshair", L"Richtkruis", 1 }, speed{ L"CrosshairSpeed", L"Snelheid", 5 }, mouse{ L"MousePlayer", L"MuisSpeler", 1 }, rumble{ L"Rumble", L"Trillen", 1 }, volume{ L"Volume", nullptr, 150 }, reverb{ L"Reverb", L"Galm", 1 }, dips{ L"DipSwitches", nullptr, 0xfd }, skip{ L"FastBoot", L"SnelStarten", 1 }, wide{ L"Widescreen", L"Breedbeeld", 0 }, enh{ L"Enhanced", L"VerbeterdBeeld", 0 }, persp{ L"SteadyTextures", L"RustigeTexturen", 1 }, sub{ L"Stable3D", L"Stabiel3D", 1 }, fog{ L"Fog", L"Mist", 2 }, sync{ L"ScreenSync", nullptr, 1 }; } opt;
-static Opt *const all_opts[] = { &opt.res, &opt.full, &opt.smooth, &opt.cross, &opt.speed, &opt.mouse, &opt.rumble, &opt.volume, &opt.reverb, &opt.dips, &opt.skip, &opt.wide, &opt.enh, &opt.persp, &opt.sub, &opt.fog, &opt.sync };
+static struct { Opt res{ L"Resolution", L"Resolutie", 0 }, full{ L"Fullscreen", L"VolledigScherm", 0 }, smooth{ L"SmoothScaling", L"Zacht", 0 }, cross{ L"Crosshair", L"Richtkruis", 1 }, speed{ L"CrosshairSpeed", L"Snelheid", 5 }, mouse{ L"MousePlayer", L"MuisSpeler", 1 }, rumble{ L"Rumble", L"Trillen", 1 }, volume{ L"Volume", nullptr, 150 }, reverb{ L"Reverb", L"Galm", 1 }, dips{ L"DipSwitches", nullptr, 0xfd }, skip{ L"FastBoot", L"SnelStarten", 1 }, wide{ L"Widescreen", L"Breedbeeld", 0 }, enh{ L"Enhanced", L"VerbeterdBeeld", 0 }, persp{ L"SteadyTextures", L"RustigeTexturen", 1 }, sub{ L"Stable3D", L"Stabiel3D", 1 }, fog{ L"Fog", L"Mist", 2 }, sync{ L"ScreenSync", nullptr, 1 }, flash{ L"ShotFlash", nullptr, 1 }, scan{ L"Scanlines", nullptr, 0 };
+    Opt haze{ L"FigureFog", nullptr, 0 }, shadow{ L"ContactShadows", nullptr, 0 }, figures{ L"FigureFilter", nullptr, 0 }, muzzle{ L"MuzzleLight", nullptr, 0 }, glow{ L"GlowLights", nullptr, 0 }, hit{ L"HitFlash", nullptr, 0 }, bloom{ L"Bloom", nullptr, 0 }, film{ L"FilmColours", nullptr, 0 }, vign{ L"Vignette", nullptr, 0 }, shake{ L"ScreenShake", nullptr, 0 }, split{ L"ColourSplit", nullptr, 0 }; } opt;
+static Opt *const all_opts[] = { &opt.res, &opt.full, &opt.smooth, &opt.cross, &opt.speed, &opt.mouse, &opt.rumble, &opt.volume, &opt.reverb, &opt.dips, &opt.skip, &opt.wide, &opt.enh, &opt.persp, &opt.sub, &opt.fog, &opt.sync, &opt.flash, &opt.scan,
+    &opt.haze, &opt.shadow, &opt.figures, &opt.muzzle, &opt.glow, &opt.hit, &opt.bloom, &opt.film, &opt.vign, &opt.shake, &opt.split };
+constexpr int EFFECTS = 11; static Opt *const fx[EFFECTS] = { &opt.haze, &opt.shadow, &opt.figures, &opt.muzzle, &opt.glow, &opt.hit, &opt.bloom, &opt.film, &opt.vign, &opt.shake, &opt.split };      // the visual effects, in the order of the menu
+static const int PRESETS[3][EFFECTS] = { {}, { 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1 }, { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 } };
+static int preset() { for (int k = 0; k < 3; k++) { bool same = true; for (int i = 0; i < EFFECTS; i++) same &= fx[i]->value == PRESETS[k][i]; if (same) return k; } return 3; }
 static void opts_load() { for (auto *o : all_opts) { if (o->old) o->value = GetPrivateProfileIntW(L"CryptKiller", o->old, o->value, ini.c_str()); o->value = GetPrivateProfileIntW(L"CryptKiller", o->key, o->value, ini.c_str()); }
     for (auto &b : binds) { wchar_t v[512]; GetPrivateProfileStringW(L"CryptKiller", b.ini, b.def, v, 512, ini.c_str()); keys_parse(b, v); } }
 static bool opts_save() { bool ok = true; for (auto *o : all_opts) { if (o->old) WritePrivateProfileStringW(L"CryptKiller", o->old, nullptr, ini.c_str()); ok &= WritePrivateProfileStringW(L"CryptKiller", o->key, std::to_wstring(o->value).c_str(), ini.c_str()) != 0; }
     for (auto &b : binds) ok &= WritePrivateProfileStringW(L"CryptKiller", b.ini, keys_text(b, L"|").c_str(), ini.c_str()) != 0; return ok; }
-static void apply_graphics() { graphics = { opt.enh.value != 0, opt.persp.value != 0, opt.sub.value != 0, opt.fog.value = std::clamp(opt.fog.value, 0, 2) }; }
+static void apply_graphics() { graphics = { opt.enh.value != 0, opt.persp.value != 0, opt.sub.value != 0, opt.fog.value = std::clamp(opt.fog.value, 0, 2) };
+    for (auto *o : fx) o->value = std::clamp(o->value, 0, 2); opt.scan.value = std::clamp(opt.scan.value, 0, 2); shot_flash = opt.flash.value != 0; effects = {};
+    if (opt.enh.value && opt.res.value) effects = { opt.haze.value, opt.shadow.value, opt.muzzle.value, opt.glow.value, opt.hit.value, opt.figures.value, opt.bloom.value, opt.film.value, opt.vign.value, opt.shake.value, opt.split.value }; }
 static const struct { int lines; const wchar_t *name; } RES[] = { { 240, L"original" }, { 480, L"" }, { 720, L"HD" }, { 1080, L"Full HD" }, { 1440, L"QHD" }, { 2160, L"4K" } };
 
 // ---- sound: waveOut with a short queue ----
@@ -89,11 +97,20 @@ static void read_inputs() {
 }
 
 // ---- F1 menu ----
-enum Item { FREEPLAY, DIFF, LIVES, BLOOD, DEMO, STAGES, PLAYERS, WIDE, RESOL, FULLSC, SYNC, ENHANCED, PERSP, SUBPIX, FOG, FILTER, CROSS, MOUSE, BINDS, SPEED, RUMBLE, VOLUME, REVERB, FASTBOOT, FACTORY, RESTART, RESUME, QUIT, ITEMS };
-static int sel; static bool key_page; static int catching = -1, catch_add; static DWORD catch_time; static std::wstring key_hint;    // second page: the keys; catching = the action that waits for a key
-enum { K_DEFAULTS = ACTIONS, K_BACK, K_ROWS }; static int rows() { return key_page ? K_ROWS : ITEMS; }
+enum Item { FREEPLAY, DIFF, LIVES, BLOOD, DEMO, STAGES, PLAYERS, TO_PICTURE, CROSS, MOUSE, BINDS, SPEED, RUMBLE, VOLUME, REVERB, FASTBOOT, FACTORY, RESTART, RESUME, QUIT,
+    WIDE, RESOL, FULLSC, SYNC, FILTER, SCANLINES, FLASH, ENHANCED, PERSP, SUBPIX, FOG, TO_EFFECTS, BACK, PRESET, FX0, ITEMS = FX0 + EFFECTS };
+enum Page { P_MAIN, P_PICTURE, P_EFFECTS, P_KEYS }; static const struct { const wchar_t *title; int first, count; } PAGES[] = { { L"Settings", FREEPLAY, WIDE }, { L"Picture", WIDE, BACK + 1 - WIDE }, { L"Picture  ›  Visual effects", PRESET, EFFECTS + 2 } };
+static int sel, page; static int catching = -1, catch_add; static DWORD catch_time; static std::wstring key_hint;    // sel: line on this page; catching = the action that waits for a key
+enum { K_DEFAULTS = ACTIONS, K_BACK, K_ROWS }; static int rows() { return page == P_KEYS ? K_ROWS : PAGES[page].count; }
+static int item(int row) { return page == P_EFFECTS && row == EFFECTS + 1 ? BACK : PAGES[page].first + row; }
 static RECT panel; static int row_h, row_top; static bool factory_sure; static std::vector<u32> panel_px;
-static const wchar_t *const NAMES[ITEMS] = { L"Free Play (no credits needed)", L"Difficulty", L"Lives", L"Blood", L"Demo sound", L"Stages", L"Number of players", L"Widescreen (see more to the sides)", L"Resolution", L"Full screen", L"Match screen refresh (smoother)", L"Enhanced picture", L"    • Steady textures (no warping)", L"    • Stable 3D (no jitter)", L"    • Fog", L"Picture at original resolution", L"Show crosshair", L"Mouse controls", L"Keys and mouse buttons", L"Crosshair speed (controller)", L"Controller rumble when shooting", L"Volume", L"Reverb (echo)", L"Fast start-up test", L"Cabinet factory settings", L"Restart game", L"Resume", L"Quit" };
+static const wchar_t *const NAMES[ITEMS] = { L"Free Play (no credits needed)", L"Difficulty", L"Lives", L"Blood", L"Demo sound", L"Stages", L"Number of players", L"Picture", L"Show crosshair", L"Mouse controls", L"Keys and mouse buttons", L"Crosshair speed (controller)", L"Controller rumble when shooting", L"Volume", L"Reverb (echo)", L"Fast start-up test", L"Cabinet factory settings", L"Restart game", L"Resume", L"Quit",
+    L"Widescreen (see more to the sides)", L"Resolution", L"Full screen", L"Match screen refresh (smoother)", L"Picture at original resolution", L"Scanlines (old screen)", L"White screen flash when shooting", L"Enhanced picture", L"    • Steady textures (no warping)", L"    • Stable 3D (no jitter)", L"    • Fog", L"    • Visual effects", L"Back",
+    L"All effects", L"    • Fog on enemies", L"    • Shadows under enemies", L"    • Enemy pictures", L"    • Light from your shots", L"    • Light from fire and explosions", L"    • Enemies light up when hit", L"    • Glow (bloom)", L"    • Film colours", L"    • Dark corners (vignette)", L"    • Screen shake", L"    • Colour split at the edges" };
+static const wchar_t *const HELP[ITEMS - WIDE] = { L"Shows more of the world left and right, without stretching.", L"How sharp the 3D scenery is drawn.", L"F11 does the same.", L"Steadier motion on 60, 120 and 240 Hz screens.", L"Only matters when Resolution is set to original.", L"Fine dark lines, like the screen of an arcade cabinet.", L"The arcade game flashes the whole screen with every shot. Off: no flash.", L"Master switch for everything below. Off is the picture of the arcade cabinet.", L"Walls and floors no longer warp when the camera moves.", L"Edges of walls and trees no longer jitter.", L"Smooth has no hard steps. Atmospheric adds drifting haze.", L"Light, shadows, glow and more, each with its own switch.", L"",
+    L"Sets all effects below at once. Off is the picture without effects.", L"The fog and haze also cover enemies and objects in the distance.", L"A soft dark spot on the ground where they stand.", L"Original pixels, Smooth, or Sharp (rounded edges, xBR).", L"Every shot lights up the walls and the floor for a moment.", L"Explosions, sparks and fire throw coloured light on what is near.", L"The enemy that you hit lights up for a moment.", L"Bright fire, sparks and explosions get a soft glow.", L"Softer highlights and deeper colours (ACES).", L"The corners of the picture are a little darker.", L"A short shake when a player is hit or something big explodes. Aiming stays the same.", L"Red and blue shift apart for a moment, together with the shake." };
+static bool needs_enhanced(int i) { return (i >= PERSP && i <= TO_EFFECTS) || i >= PRESET; }
+static bool cycles(int i) { return i != TO_PICTURE && i != BINDS && i != TO_EFFECTS && i != BACK && !(i >= FACTORY && i <= QUIT); }
 static std::wstring value(int i) {
     static const wchar_t *const D[8] = { L"easiest", L"very easy", L"easy", L"medium", L"medium hard", L"hard", L"very hard", L"hardest" }; auto yn = [](bool b) { return std::wstring(b ? L"On" : L"Off"); };
     switch (i) { case FREEPLAY: return yn(setting_get(EE_FREE_PLAY)); case DIFF: { int d = setting_get(EE_DIFFICULTY) & 7; return std::to_wstring(d + 1) + L" – " + D[d]; } case LIVES: return std::to_wstring(setting_get(EE_LIVES)); case BLOOD: return yn(setting_get(EE_VIOLENT));
@@ -101,7 +118,8 @@ static std::wstring value(int i) {
         case SYNC: { int e; double hz = sync_rate(e); return !opt.sync.value ? L"Off" : hz || !screen_hz ? L"On" : L"On, but does not fit " + std::to_wstring(screen_hz) + L" Hz"; }
         case WIDE: return yn(opt.wide.value); case ENHANCED: return !opt.enh.value ? L"Off (arcade)" : opt.res.value ? L"On" : L"On, but needs a higher resolution"; case PERSP: return yn(opt.persp.value); case SUBPIX: return yn(opt.sub.value);
         case FOG: return opt.fog.value == 0 ? L"Original" : opt.fog.value == 1 ? L"Smooth" : L"Atmospheric";
-        case RESOL: { auto &q = RES[opt.res.value]; int w = (int)std::lround(q.lines * (4 / 3.f + 2 * side_px() / 240)); return std::to_wstring(w) + L" × " + std::to_wstring(q.lines) + (*q.name ? std::wstring(L" (") + q.name + L")" : L""); } case FULLSC: return yn(full); case FILTER: return opt.smooth.value ? L"Smooth" : L"Sharp"; case CROSS: return yn(opt.cross.value); case BINDS: return L"Change…"; case MOUSE: return opt.mouse.value ? L"Player " + std::to_wstring(opt.mouse.value) : L"Nobody (off)"; case SPEED: return std::to_wstring(opt.speed.value);
+        case RESOL: { auto &q = RES[opt.res.value]; int w = (int)std::lround(q.lines * (4 / 3.f + 2 * side_px() / 240)); return std::to_wstring(w) + L" × " + std::to_wstring(q.lines) + (*q.name ? std::wstring(L" (") + q.name + L")" : L""); } case FULLSC: return yn(full); case FILTER: return opt.smooth.value ? L"Smooth" : L"Sharp"; case CROSS: return yn(opt.cross.value); case BINDS: case TO_PICTURE: return L"Change…"; case TO_EFFECTS: case PRESET: { static const wchar_t *const P[] = { L"Off", L"Subtle", L"Full", L"Own choice" }; return P[preset()] + std::wstring(i == TO_EFFECTS ? L"   Change…" : L""); } case SCANLINES: return opt.scan.value == 0 ? L"Off" : opt.scan.value == 1 ? L"Light" : L"Strong"; case FLASH: return yn(opt.flash.value);
+        default: if (i >= FX0) { int v = fx[i - FX0]->value; return fx[i - FX0] == &opt.figures ? (v == 0 ? L"Original" : v == 1 ? L"Smooth" : L"Sharp") : v == 0 ? L"Off" : v == 1 ? L"Low" : L"High"; } break; case MOUSE: return opt.mouse.value ? L"Player " + std::to_wstring(opt.mouse.value) : L"Nobody (off)"; case SPEED: return std::to_wstring(opt.speed.value);
         case RUMBLE: return yn(opt.rumble.value); case VOLUME: return std::to_wstring(opt.volume.value) + L"%"; case REVERB: { static const wchar_t *const G[] = { L"Off", L"Normal (like the cabinet)", L"Strong", L"Extra strong" }; return G[opt.reverb.value]; } case FASTBOOT: return yn(opt.skip.value); case FACTORY: return factory_sure ? L"Are you sure? Select again" : L""; } return L"";
 }
 static void set_full(bool on) {
@@ -110,15 +128,16 @@ static void set_full(bool on) {
     else { SetWindowLongW(wnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE); SetWindowPlacement(wnd, &place); SetWindowPos(wnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED); }
     menu_dirty = true;
 }
-static void set_res(int i) { int old = opt.res.value; opt.res.value = i; if (!render_set_height(RES[i].lines, opt.wide.value)) { opt.res.value = old; if (!render_set_height(RES[old].lines, opt.wide.value)) { opt.res.value = 0; render_set_height(240, opt.wide.value); } note = L"This graphics card cannot do that resolution"; note_ticks = 240; } }
+static void set_res(int i) { int old = opt.res.value; opt.res.value = i; if (!render_set_height(RES[i].lines, opt.wide.value)) { opt.res.value = old; if (!render_set_height(RES[old].lines, opt.wide.value)) { opt.res.value = 0; render_set_height(240, opt.wide.value); } note = L"This graphics card cannot do that resolution"; note_ticks = 240; } apply_graphics(); }
 static void fit_window() {                                // give a normal window the shape of the picture
     WINDOWPLACEMENT wp{ sizeof wp }; if (full || !GetWindowPlacement(wnd, &wp) || wp.showCmd != SW_SHOWNORMAL) return; MONITORINFO mi{ sizeof mi }; GetMonitorInfoW(MonitorFromWindow(wnd, MONITOR_DEFAULTTONEAREST), &mi); RECT &wa = mi.rcWork, o; GetWindowRect(wnd, &o);
     int bw = o.right - o.left - client_w, bh = o.bottom - o.top - client_h, h = client_h, w = opt.wide.value ? h * 16 / 9 : h * 4 / 3; int room = wa.right - wa.left - bw; if (w > room) { h = h * room / w; w = room; }
     int x = std::clamp<int>((o.left + o.right - w - bw) / 2, wa.left, std::max<int>(wa.left, wa.right - w - bw)); SetWindowPos(wnd, nullptr, x, o.top, w + bw, h + bh, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 static void set_wide(bool on) { opt.wide.value = on; set_res(opt.res.value); gpu_set_wide(on); fit_window(); menu_dirty = true; }
-static void close_menu() { menu = factory_sure = key_page = false; catching = -1; if (!opts_save() || (eeprom_dirty && !eeprom_save((data + L"cryptkiller.eep").c_str()))) { note = L"Could not save the settings"; note_ticks = 300; } else eeprom_dirty = false; keys_clear(); }
-static void show_keys(bool on) { key_page = on; catching = -1; key_hint.clear(); sel = on ? 0 : BINDS; menu_dirty = true; }
+static void close_menu() { menu = factory_sure = false; page = P_MAIN; catching = -1; if (!opts_save() || (eeprom_dirty && !eeprom_save((data + L"cryptkiller.eep").c_str()))) { note = L"Could not save the settings"; note_ticks = 300; } else eeprom_dirty = false; keys_clear(); }
+static void show_page(int p) { catching = -1; factory_sure = false; key_hint.clear(); page = p; sel = 0; menu_dirty = true; }
+static void go_back() { int from = page; show_page(from == P_EFFECTS ? P_PICTURE : P_MAIN); sel = from == P_EFFECTS ? TO_EFFECTS - WIDE : from == P_KEYS ? BINDS : TO_PICTURE; }
 static void catch_key(int a, bool add) { catching = a; catch_add = add; catch_time = GetTickCount(); key_hint.clear(); menu_dirty = true; }
 static void caught(int k) {                               // the key, mouse button or wheel that was pressed while the menu waited for one
     if (GetTickCount() - catch_time < 250) return; menu_dirty = true; if (k == VK_ESCAPE) { catching = -1; return; }
@@ -127,7 +146,7 @@ static void caught(int k) {                               // the key, mouse butt
 }
 static void change_key(int i, int d, bool pressed) {      // the page with the keys
     if (i < ACTIONS) { if (pressed) catch_key(i, false); else if (d > 0) catch_key(i, !binds[i].keys.empty()); else if (!binds[i].keys.empty()) { binds[i].keys.pop_back(); menu_dirty = true; } }
-    else if (pressed && i == K_DEFAULTS) { for (auto &b : binds) keys_parse(b, b.def); menu_dirty = true; } else if (pressed && i == K_BACK) show_keys(false);
+    else if (pressed && i == K_DEFAULTS) { for (auto &b : binds) keys_parse(b, b.def); menu_dirty = true; } else if (pressed && i == K_BACK) go_back();
 }
 static std::wstring key_help() {                          // the line under the keys
     if (catching >= 0) return key_hint.empty() ? L"Press a key, a mouse button or turn the wheel. Esc cancels (controller: B)." : key_hint;
@@ -137,42 +156,45 @@ static std::wstring game_help() { auto one = [](int a) { return binds[a].keys.em
     std::wstring s = L"In game: " + three(A_START) + L" = start, " + three(A_COIN) + L" = coin, " + one(A_SHOOT) + L" = shoot, " + one(A_RELOAD) + L" = reload"; return s + (s.size() < 88 ? L", F11 = full screen." : L"."); }
 static void change(int i, int d, bool pressed) {          // d = -1 / +1; pressed = chosen with Enter, A or a click
     auto cyc = [&](int v, int lo, int hi) { v += d; return v > hi ? (pressed ? lo : hi) : v < lo ? (pressed ? hi : lo) : v; }; auto ee = [&](int b, int lo, int hi) { int v = cyc(std::clamp(setting_get(b), lo, hi), lo, hi); if (lo == 0 && hi == 1) v = !setting_get(b); setting_apply_live(b, v); };
-    if (key_page) return change_key(i, d, pressed); if (i != FACTORY) factory_sure = false;
+    if (page == P_KEYS) return change_key(i, d, pressed); i = item(i); if (i != FACTORY) factory_sure = false;
     switch (i) { case FREEPLAY: ee(EE_FREE_PLAY, 0, 1); break; case DIFF: ee(EE_DIFFICULTY, 0, 7); break; case LIVES: ee(EE_LIVES, 1, 5); break; case BLOOD: ee(EE_VIOLENT, 0, 1); break; case DEMO: ee(EE_DEMO_SOUND, 0, 2); break;
         case STAGES: dip_switches ^= 2; opt.dips.value = dip_switches; break; case PLAYERS: dip_switches ^= 16; opt.dips.value = dip_switches; break;
         case ENHANCED: opt.enh.value ^= 1; apply_graphics(); break; case PERSP: opt.persp.value ^= 1; apply_graphics(); break; case SUBPIX: opt.sub.value ^= 1; apply_graphics(); break; case FOG: opt.fog.value = cyc(opt.fog.value, 0, 2); apply_graphics(); break;
-        case WIDE: set_wide(!opt.wide.value); break; case RESOL: set_res(cyc(opt.res.value, 0, (int)std::size(RES) - 1)); break; case FULLSC: set_full(!full); break; case SYNC: opt.sync.value ^= 1; bad_hz = 0; break; case FILTER: opt.smooth.value ^= 1; break; case CROSS: opt.cross.value ^= 1; break; case MOUSE: opt.mouse.value = cyc(opt.mouse.value, 0, 3); break; case BINDS: if (pressed) show_keys(true); return; case SPEED: opt.speed.value = cyc(opt.speed.value, 1, 10); break;
+        case WIDE: set_wide(!opt.wide.value); break; case RESOL: set_res(cyc(opt.res.value, 0, (int)std::size(RES) - 1)); break; case FULLSC: set_full(!full); break; case SYNC: opt.sync.value ^= 1; bad_hz = 0; break; case FILTER: opt.smooth.value ^= 1; break; case CROSS: opt.cross.value ^= 1; break; case MOUSE: opt.mouse.value = cyc(opt.mouse.value, 0, 3); break; case BINDS: if (pressed) show_page(P_KEYS); return; case TO_PICTURE: if (pressed) show_page(P_PICTURE); return; case TO_EFFECTS: if (pressed) show_page(P_EFFECTS); return; case BACK: if (pressed) go_back(); return;
+        case SCANLINES: opt.scan.value = cyc(opt.scan.value, 0, 2); break; case FLASH: opt.flash.value ^= 1; apply_graphics(); break; case PRESET: { int v = preset(), k = cyc(v == 3 ? (d > 0 ? -1 : 3) : v, 0, 2); for (int n = 0; n < EFFECTS; n++) fx[n]->value = PRESETS[k][n]; if (k) opt.enh.value = 1; apply_graphics(); break; }
+        default: if (i >= FX0 && i < ITEMS) { int &v = fx[i - FX0]->value; v = cyc(v, 0, 2); apply_graphics(); } break; case SPEED: opt.speed.value = cyc(opt.speed.value, 1, 10); break;
         case RUMBLE: opt.rumble.value ^= 1; break; case VOLUME: opt.volume.value = cyc(opt.volume.value / 25, 0, 12) * 25; break; case REVERB: opt.reverb.value = cyc(opt.reverb.value, 0, 3); snd_reverb = opt.reverb.value; break; case FASTBOOT: opt.skip.value ^= 1; break;
         case FACTORY: if (!pressed) break; if (!factory_sure) factory_sure = true; else { eeprom_defaults(); dip_switches = 0xfd; opt.dips.value = 0xfd; factory_sure = false; want_restart = true; close_menu(); } break;
         case RESTART: if (pressed) { want_restart = true; close_menu(); } break; case RESUME: if (pressed) close_menu(); break; case QUIT: if (pressed) { close_menu(); quit = true; } break; }
     menu_dirty = true;
 }
 static void draw_panel(bool is_menu, const std::wstring &text) {
-    float k = std::max(.6f, std::min(client_w / 960.f, client_h / 720.f)); int W = (int)((is_menu ? 760 : 520) * k), H; row_h = (int)(21 * k); row_top = (int)(62 * k); H = is_menu ? row_top + row_h * rows() + (int)(58 * k) : (int)(44 * k);
+    float k = std::max(.6f, std::min(client_w / 960.f, client_h / 720.f)); int W = (int)((is_menu ? 760 : 520) * k), H; row_h = (int)(25 * k); row_top = (int)(62 * k); H = is_menu ? row_top + row_h * rows() + (int)(58 * k) : (int)(44 * k);
     panel = { (client_w - W) / 2, is_menu ? std::max(0, (client_h - H) / 2) : client_h - H - (int)(40 * k), 0, 0 }; panel.right = panel.left + W; panel.bottom = panel.top + H;
     BITMAPINFO bi{}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), W, -H, 1, 32, BI_RGB }; void *bits; HDC dc = CreateCompatibleDC(nullptr); HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); if (!bm) { DeleteDC(dc); return; } HGDIOBJ ob = SelectObject(dc, bm);
     auto box = [&](RECT r, COLORREF c) { HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b); }; auto font = [&](float px, int w) { return CreateFontW(-(int)(px * k), 0, 0, 0, w, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI"); };
     HFONT big = font(26, 700), mid = font(16, 400), bold = font(16, 700), small_ = font(14, 400); HGDIOBJ of = SelectObject(dc, mid); SetBkMode(dc, TRANSPARENT); box({ 0, 0, W, H }, RGB(18, 20, 28)); int m = (int)(26 * k);
     auto put = [&](RECT r, const std::wstring &s, HFONT f, COLORREF c, UINT a) { SelectObject(dc, f); SetTextColor(dc, c); DrawTextW(dc, s.c_str(), -1, &r, a | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX); };
     if (!is_menu) put({ m, 0, W - m, H }, text, mid, RGB(240, 240, 240), DT_CENTER);
-    else { box({ 0, 0, W, (int)(4 * k) }, RGB(200, 40, 32)); put({ m, (int)(8 * k), W - m, row_top }, key_page ? L"Keys and mouse buttons" : L"Settings", big, RGB(255, 255, 255), DT_LEFT);
-        for (int i = 0; i < rows(); i++) { RECT r{ m / 2, row_top + i * row_h, W - m / 2, row_top + (i + 1) * row_h }; const bool on = i == sel, grey = !key_page && i >= PERSP && i <= FOG && !opt.enh.value, key = key_page && i < ACTIONS; if (on) box(r, RGB(150, 32, 28)); r.left = m; r.right = W - m;
-            std::wstring v = !key_page ? value(i) : !key ? L"" : i == catching ? L"Press a key or button…" : binds[i].keys.empty() ? L"None" : keys_text(binds[i], L"  or  "), name = !key_page ? NAMES[i] : key ? binds[i].label : i == K_DEFAULTS ? L"Restore the default keys" : L"Back";
-            put(r, name, on ? bold : mid, on ? RGB(255, 255, 255) : grey ? RGB(110, 114, 126) : RGB(205, 208, 216), DT_LEFT); if (!v.empty()) put(r, on && !key_page && i < FACTORY && i != BINDS ? L"‹  " + v + L"  ›" : v, on ? bold : mid, on ? RGB(255, 255, 255) : grey ? RGB(130, 112, 70) : RGB(255, 200, 90), DT_RIGHT); }
-        int y = row_top + rows() * row_h + (int)(4 * k), l = (int)(22 * k); put({ m, y, W - m, y + l }, key_page ? key_help() : sel == STAGES || sel == PLAYERS ? L"This change takes effect after \"Restart game\"." : std::wstring(L"Controller: left/right changes, A selects, Y opens and closes.  Mouse: click to change.  Keyboard: arrows, Enter."), small_, catching >= 0 || (!key_page && (sel == STAGES || sel == PLAYERS)) ? RGB(255, 200, 90) : RGB(150, 155, 168), DT_LEFT);
-        put({ m, y + l, W - m, y + 2 * l }, key_page ? std::wstring(L"Shoot and Reload are for the player with the mouse. Controllers keep their own buttons.") : game_help(), small_, RGB(150, 155, 168), DT_LEFT); }
+    else { box({ 0, 0, W, (int)(4 * k) }, RGB(200, 40, 32)); put({ m, (int)(8 * k), W - m, row_top }, page == P_KEYS ? L"Keys and mouse buttons" : PAGES[page].title, big, RGB(255, 255, 255), DT_LEFT);
+        const bool key_page = page == P_KEYS; const int now_ = key_page ? 0 : item(sel);
+        for (int i = 0; i < rows(); i++) { const int it = key_page ? 0 : item(i); RECT r{ m / 2, row_top + i * row_h, W - m / 2, row_top + (i + 1) * row_h }; const bool on = i == sel, grey = !key_page && needs_enhanced(it) && (!opt.enh.value || !opt.res.value), key = key_page && i < ACTIONS; if (on) box(r, RGB(150, 32, 28)); r.left = m; r.right = W - m;
+            std::wstring v = !key_page ? value(it) : !key ? L"" : i == catching ? L"Press a key or button…" : binds[i].keys.empty() ? L"None" : keys_text(binds[i], L"  or  "), name = !key_page ? NAMES[it] : key ? binds[i].label : i == K_DEFAULTS ? L"Restore the default keys" : L"Back";
+            put(r, name, on ? bold : mid, on ? RGB(255, 255, 255) : grey ? RGB(110, 114, 126) : RGB(205, 208, 216), DT_LEFT); if (!v.empty()) put(r, on && !key_page && cycles(it) ? L"‹  " + v + L"  ›" : v, on ? bold : mid, on ? RGB(255, 255, 255) : grey ? RGB(130, 112, 70) : RGB(255, 200, 90), DT_RIGHT); }
+        int y = row_top + rows() * row_h + (int)(4 * k), l = (int)(22 * k); put({ m, y, W - m, y + l }, key_page ? key_help() : now_ == STAGES || now_ == PLAYERS ? L"This change takes effect after \"Restart game\"." : needs_enhanced(now_) && !opt.enh.value && now_ != PRESET ? std::wstring(L"Needs \"Enhanced picture\" on.") : needs_enhanced(now_) && !opt.res.value ? std::wstring(L"Needs a resolution higher than the original.") : now_ >= WIDE && now_ != BACK ? std::wstring(HELP[now_ - WIDE]) : std::wstring(L"Controller: left/right changes, A selects, Y opens and closes.  Mouse: click to change.  Keyboard: arrows, Enter."), small_, catching >= 0 || (!key_page && (now_ == STAGES || now_ == PLAYERS || (needs_enhanced(now_) && (!opt.res.value || (!opt.enh.value && now_ != PRESET))))) ? RGB(255, 200, 90) : RGB(150, 155, 168), DT_LEFT);
+        put({ m, y + l, W - m, y + 2 * l }, key_page ? std::wstring(L"Shoot and Reload are for the player with the mouse. Controllers keep their own buttons.") : page != P_MAIN ? std::wstring(L"Left/right or Enter changes.  Esc or B goes back.") : game_help(), small_, RGB(150, 155, 168), DT_LEFT); }
     GdiFlush(); panel_px.assign((u32 *)bits, (u32 *)bits + W * H);
     for (auto &p : panel_px) { u32 a = (p & 0xffffff) == 0x12141c ? 232 : 255; p = (((p & 0xff00ff) * a >> 8) & 0xff00ff) | (((p & 0xff00) * a >> 8) & 0xff00) | a << 24; }
     SelectObject(dc, of); for (HFONT f : { big, mid, bold, small_ }) DeleteObject(f); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
 }
 static int row_at(int x, int y) { if (x < panel.left || x >= panel.right || y < panel.top + row_top) return -1; int r = (y - panel.top - row_top) / std::max(1, row_h); return r < rows() ? r : -1; }
-static void menu_open() { menu = menu_dirty = true; sel = 0; factory_sure = false; keys_clear(); buzz_stop(); }
+static void menu_open() { menu = menu_dirty = true; sel = 0; page = P_MAIN; factory_sure = false; keys_clear(); buzz_stop(); }
 static void menu_pads() {
     static int hold; int b = 0, nb = 0; for (auto &p : pads) if (p.on) { auto bits = [](const XINPUT_GAMEPAD &g) { int w = g.wButtons; if (g.sThumbLY > 18000) w |= XINPUT_GAMEPAD_DPAD_UP; if (g.sThumbLY < -18000) w |= XINPUT_GAMEPAD_DPAD_DOWN; if (g.sThumbLX < -18000) w |= XINPUT_GAMEPAD_DPAD_LEFT; if (g.sThumbLX > 18000) w |= XINPUT_GAMEPAD_DPAD_RIGHT; return w; }; int c = bits(p.g); b |= c; nb |= c & ~bits(p.old); }
     if (catching >= 0) { if (nb & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_START)) { catching = -1; menu_dirty = true; } return; }
     int dirs = b & 15; hold = dirs ? hold + 1 : 0; if (hold > 24 && hold % 6 == 0) nb |= dirs;
     if (nb & XINPUT_GAMEPAD_DPAD_UP) sel = (sel + rows() - 1) % rows(), menu_dirty = true; if (nb & XINPUT_GAMEPAD_DPAD_DOWN) sel = (sel + 1) % rows(), menu_dirty = true;
-    if (nb & XINPUT_GAMEPAD_DPAD_LEFT) change(sel, -1, false); else if (nb & XINPUT_GAMEPAD_DPAD_RIGHT) change(sel, 1, false); else if (nb & XINPUT_GAMEPAD_A) change(sel, 1, true); else if (key_page && nb & XINPUT_GAMEPAD_B) show_keys(false); else if (nb & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_START)) close_menu();
+    if (nb & XINPUT_GAMEPAD_DPAD_LEFT) change(sel, -1, false); else if (nb & XINPUT_GAMEPAD_DPAD_RIGHT) change(sel, 1, false); else if (nb & XINPUT_GAMEPAD_A) change(sel, 1, true); else if (page != P_MAIN && nb & XINPUT_GAMEPAD_B) go_back(); else if (nb & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_START)) close_menu();
 }
 static int mouse_key(UINT m, WPARAM w) {
     switch (m) { case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK: return VK_LBUTTON; case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK: return VK_RBUTTON; case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MBUTTONDBLCLK: return VK_MBUTTON; }
@@ -189,8 +211,8 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SYSKEYDOWN: case WM_KEYDOWN: { const bool rep = l & (1 << 30), alt = m == WM_SYSKEYDOWN && w != VK_F10 && w != VK_MENU; if (alt && w == VK_F4) break;      // Alt+F4
         if (menu && catching >= 0) { if (!rep) caught((int)w); return 0; }
         if (alt && !key_bound(VK_MENU)) { if (w == VK_RETURN) { if (!rep) set_full(!full); return 0; } break; }
-        if (w == VK_F1 || w == VK_ESCAPE) { if (!rep) { if (!menu) menu_open(); else if (key_page && w == VK_ESCAPE) show_keys(false); else close_menu(); } return 0; } if (w == VK_F11) { if (!rep) set_full(!full); return 0; }
-        if (menu) { switch (w) { case VK_UP: sel = (sel + rows() - 1) % rows(); break; case VK_DOWN: sel = (sel + 1) % rows(); break; case VK_LEFT: change(sel, -1, false); break; case VK_RIGHT: change(sel, 1, false); break; case VK_RETURN: case VK_SPACE: if (!rep) change(sel, 1, true); break; case VK_DELETE: case VK_BACK: if (key_page) change(sel, -1, false); break; } menu_dirty = true; }
+        if (w == VK_F1 || w == VK_ESCAPE) { if (!rep) { if (!menu) menu_open(); else if (page != P_MAIN && w == VK_ESCAPE) go_back(); else close_menu(); } return 0; } if (w == VK_F11) { if (!rep) set_full(!full); return 0; }
+        if (menu) { switch (w) { case VK_UP: sel = (sel + rows() - 1) % rows(); break; case VK_DOWN: sel = (sel + 1) % rows(); break; case VK_LEFT: change(sel, -1, false); break; case VK_RIGHT: change(sel, 1, false); break; case VK_RETURN: case VK_SPACE: if (!rep) change(sel, 1, true); break; case VK_DELETE: case VK_BACK: if (page == P_KEYS) change(sel, -1, false); break; } menu_dirty = true; }
         else if (w < 256 && !rep) keys[w] = hits[w] = true; return 0; }
     case WM_KEYUP: case WM_SYSKEYUP: if (w < 256) keys[w] = false; if (m == WM_SYSKEYUP) break; return 0;
     case WM_MOUSEMOVE: if (menu) { static int ox, oy; int r = row_at(x, y); if ((x != ox || y != oy) && r >= 0 && r != sel && catching < 0) { sel = r; menu_dirty = true; } ox = x; oy = y; }
@@ -238,7 +260,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         bool ui = menu || !text.empty(), ch2 = false; if (ui && (menu ? menu_dirty : text != shown || menu_dirty || !was_ui)) { draw_panel(menu, text); ch2 = true; menu_dirty = false; shown = menu ? L"" : text; } was_ui = ui && !menu;
         RECT g = game_rect(); Sprite sp[3]; int n = 0; static const float C[3][3] = { { .35f, .6f, 1 }, { .35f, 1, .35f }, { 1, .3f, .25f } };
         if (opt.cross.value && !menu && !booting) for (int i = 0; i < 3; i++) if (aim[i].seen) sp[n++] = { g.left + aim[i].x * (g.right - g.left), g.top + aim[i].y * (g.bottom - g.top), (g.bottom - g.top) * .075f, C[i][0], C[i][1], C[i][2] };
-        Picture pic{ g, opt.smooth.value != 0, sp, n, ui ? panel_px.data() : nullptr, panel, ch2, menu ? .45f : 1.f, queue < 2 && !menu ? 0 : every, side_px() / 320 }; if (!render_present(pic)) { ret = fail(L"The graphics card stopped responding. Please start the program again."); break; }
+        Picture pic{ g, opt.smooth.value != 0, sp, n, ui ? panel_px.data() : nullptr, panel, ch2, menu ? .45f : 1.f, queue < 2 && !menu ? 0 : every, opt.scan.value, side_px() / 320 }; if (!render_present(pic)) { ret = fail(L"The graphics card stopped responding. Please start the program again."); break; }
         if (rate) {                                          // the screen sets the pace; the clock only guards against running too fast. Frames are only skipped if the sound would run dry
             double t = now(), took = t - last; last = t; debt = took > .1 ? 0 : std::min(debt + took - step, 3 * step); if (std::fabs(took - step) < step / 10) debt *= .98;
             static float late; late = took > .1 ? 0 : std::max(0.f, late + (took > step * 1.1 ? 1 : -.2f)); if (late > 90) { late = 0; bad_hz = screen_hz; }

@@ -1,9 +1,10 @@
 // CXD8538Q video chip ("type 1" GPU with 2 MB VRAM and interleaved textures): command decoding and a 1x software rasteriser.
 #include "gq.h"
+#include "scene.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-u16 vram[1024 * 1024]; u64 gpu_prims; GpuSink *gpu_sink;
+u16 vram[1024 * 1024]; u64 gpu_prims; GpuSink *gpu_sink; u32 gpu_at; Extra hi_extra;
 static u32 fifo[16]; static int fn, need; static u32 stat_, info;
 static int ax1, ay1, ax2, ay2, ox, oy, twx, twy, tww = 255, twh = 255, tpx, tpy, abr, tpm; static bool dith, setm, chkm;
 static int dx, dy, hx1, hx2, vy1, vy2;
@@ -139,7 +140,7 @@ static void tri(Vx a, Vx b, Vx c, bool tex, bool raw, bool semi, bool gour, int 
     }
 }
 // ---- mirror primitives to the high-resolution renderer ----
-static u32 hi_m0(bool tex, bool raw, bool semi) { return tpx | tpy << 10 | (tex ? tpm << 20 | (ti ? HI_TI : 0) | HI_TEX : 0) | (raw ? HI_RAW : 0) | (semi ? HI_SEMI : side_flat ? HI_BLANK : 0) | (u32)abr << HI_ABR; }
+static u32 hi_m0(bool tex, bool raw, bool semi) { return tpx | tpy << 10 | (tex ? tpm << 20 | (ti ? (u32)HI_TI : 0u) | HI_TEX : 0u) | (raw ? (u32)HI_RAW : 0u) | (semi ? (u32)HI_SEMI : side_flat ? (u32)HI_BLANK : 0u) | (u32)abr << HI_ABR; }
 static u32 hi_m2() { return tww | twh << 8 | twx << 16 | (u32)twy << 24; }
 static const Exact *fifo_e[16]; static u8 fifo_k[16];
 // i0..i2: places of the corners in the command. Uses the GTE's exact positions if all three are known.
@@ -148,11 +149,12 @@ static void enhance(HiVx *v, int i0, int i1, int i2, bool raw, bool gour) {
     for (int i = 0; i < 3; i++) { const Exact &e = *fifo_e[at[i]]; if (graphics.subpixel) { v[i].x = e.x + ox - .5f; v[i].y = e.y + oy - .5f; } if (graphics.perspective) v[i].w = e.z / 1024; v[i].iz = 1 / e.z; v[i].sx = e.x - 160; v[i].sy = e.y - 120; }
     if (graphics.fog && !raw && !gour && fifo_k[0] == 2 && (fifo_e[0]->word & 0xffffff) == (fifo[0] & 0xffffff)) for (int i = 0; i < 3; i++) { const Exact &e = *fifo_e[0]; v[i].r = e.rgb & 255; v[i].g = e.rgb >> 8 & 255; v[i].b = e.rgb >> 16 & 255; v[i].fa = e.fa; v[i].fb = e.fb; }
 }
+static bool figure;                                        // the polygon is a flat figure at a known distance
 static void hi_tri(const Vx &a, const Vx &b, const Vx &c, bool tex, bool raw, bool semi, int cx, int cy, int i0, int i1, int i2, bool gour) {
     int mnx = std::min({ a.x, b.x, c.x }), mxx = std::max({ a.x, b.x, c.x }), mny = std::min({ a.y, b.y, c.y }), mxy = std::max({ a.y, b.y, c.y });
     if (mxx - mnx > 1023 || mxy - mny > 511) return;
     HiVx v[3]; const Vx *p[3] = { &a, &b, &c }; for (int i = 0; i < 3; i++) v[i] = { (float)p[i]->x, (float)p[i]->y, (float)p[i]->r, (float)p[i]->g, (float)p[i]->b, (float)p[i]->u, (float)p[i]->v };
-    enhance(v, i0, i1, i2, raw, gour); gpu_sink->tris(v, 3, hi_m0(tex, raw, semi), cx | cy << 10, hi_m2());
+    if (figure) for (int i = 0; i < 3; i++) { v[i].iz = 1 / hi_extra.z; v[i].sx = p[i]->x - ox - 160; v[i].sy = p[i]->y - oy - 120; v[i].fa = scene.fa; v[i].fb = scene.fb; } else enhance(v, i0, i1, i2, raw, gour); gpu_sink->tris(v, 3, hi_m0(tex, raw, semi), cx | cy << 10, hi_m2());
 }
 static void hi_quad(float x, float y, float w, float h, u32 c, float u, float v, u32 m0, u32 m1) {
     float r = c & 255, g = c >> 8 & 255, b = c >> 16 & 255;
@@ -183,6 +185,8 @@ static int length(u32 c) {
 }
 static void run() {
     u32 c = fifo[0] >> 24; const u32 *f = fifo; bool semi = c & 2, raw = c & 1; gpu_prims++;
+    if (f[0] == 0x62ffffff && !f[1] && f[2] == 0x00f00140) { scene_shot(); if (!shot_flash) return; }      // the white flash of a shot
+    if (f[0] == 0x600000ff && !(f[1] >> 16) && f[2] >> 16 == 40) scene_hurt();
     if (c == 2) { int x = f[1] & 0x3f0, y = f[1] >> 16 & 1023, w = ((f[2] & 1023) + 15) & ~15, h = f[2] >> 16 & 1023; if (gpu_sink) gpu_sink->before_write(); u16 v = (f[0] >> 3 & 31) | (f[0] >> 11 & 31) << 5 | (f[0] >> 19 & 31) << 10;
         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) V(x + i, y + j) = v; if (gpu_sink) gpu_sink->after_write(x, y, w, h);
         if (gpu_wide && w >= 320 && y < 240) for (int p = 0; p < 2; p++) if (x <= p * 320 && x + w >= p * 320 + 320) side_fill(p, y, y + h, v); }
@@ -193,7 +197,8 @@ static void run() {
         if (n == 4 && !tex && side_clip()) { auto [lo, hi] = std::minmax({ v[0].x, v[1].x, v[2].x, v[3].x });   // a flash or fade over the whole picture
             if (lo <= ax1 && hi >= ax2 && std::all_of(v, v + 4, [&](const Vx &q) { return q.x == lo || q.x == hi; })) {
                 side_flat = true; auto [top, end] = std::minmax({ v[0].y, v[1].y, v[2].y, v[3].y }); if (end - top >= 150) for (auto &q : v) { q.x += q.x == lo ? -WIDE_M : WIDE_M; if (ay1 == 40 && q.y == top && top < 44) q.y = 0; } } }
-        if (gpu_sink) { int st = 1 + tex + g; hi_tri(v[0], v[1], v[2], tex, raw, semi, cx, cy, 1, 1 + st, 1 + 2 * st, g); if (n == 4) hi_tri(v[1], v[3], v[2], tex, raw, semi, cx, cy, 1 + st, 1 + 3 * st, 1 + 2 * st, g); }
+        if (gpu_sink && n == 4 && tex && !g && fifo_k[1] != 1 && effects.draw()) { hi_extra = scene_figure(f, gpu_at, oy); if (hi_extra.flags & X_DEPTH) figure = true; }
+        if (gpu_sink) { int st = 1 + tex + g; hi_tri(v[0], v[1], v[2], tex, raw, semi, cx, cy, 1, 1 + st, 1 + 2 * st, g); if (n == 4) hi_tri(v[1], v[3], v[2], tex, raw, semi, cx, cy, 1 + st, 1 + 3 * st, 1 + 2 * st, g); hi_extra = {}; figure = false; }
         if (!strips) { tri(v[0], v[1], v[2], tex, raw, semi, g, cx, cy); if (n == 4) tri(v[1], v[3], v[2], tex, raw, semi, g, cx, cy); }
         sides([&] { tri(v[0], v[1], v[2], tex, raw, semi, g, cx, cy); if (n == 4) tri(v[1], v[3], v[2], tex, raw, semi, g, cx, cy); }); side_flat = false; }
     else if (c >= 0x40 && c < 0x60) { bool g = c & 16; int xa = sx(f[1]), ya = sy(f[1]); u32 cb = g ? f[2] : f[0]; u32 e = f[g ? 3 : 2]; int xb = sx(e), yb = sy(e);
@@ -202,14 +207,14 @@ static void run() {
         if (tex) { u = f[2] & 255; v = f[2] >> 8 & 255; cx = (f[2] >> 16 & 63) * 16; cy = f[2] >> 22 & 1023; i++; }
         int w = k == 1 ? 1 : k == 2 ? 8 : 16, h = w; if (!k) { w = f[i] & 1023; h = f[i] >> 16 & 1023; }
         if (!tex && h >= 150 && side_clip() && x <= ax1 && x + w >= ax1 + 319) { side_flat = true; x -= WIDE_M; w += 2 * WIDE_M; if (ay1 == 40 && y > 0 && y < 44) { h += y; y = 0; } }
-        if (gpu_sink && w && h) hi_quad(x, y, w, h, f[0], u, v, hi_m0(tex, raw, semi), cx | cy << 10);
+        if (gpu_sink && w && h) { if (!side_flat) hi_extra.flags = X_HUD; hi_quad(x, y, w, h, f[0], u, v, hi_m0(tex, raw, semi), cx | cy << 10); hi_extra = {}; }
         auto draw = [&] { int a = std::max(x, ax1), e = std::min(x + w - 1, ax2); if (a > e) return;
             if (plain(e)) { const RowFn fn = row_fn(tex_kind(tex), semi, false); for (int j = std::max(0, ay1 - y); j < h && y + j <= ay2; j++) fn(a, e - a + 1, y + j, f[0] & 255, f[0] >> 8 & 255, f[0] >> 16 & 255, raw, Walk{ u + a - x, 0, 1, 0 }, Walk{ v + j, 0, 0, 0 }, 1, cx, cy); return; }
             for (int j = std::max(0, ay1 - y); j < h && y + j <= ay2; j++) for (int q = std::max(0, ax1 - x); q < w && x + q <= ax2; q++)
             shade(x + q, y + j, f[0] & 255, f[0] >> 8 & 255, f[0] >> 16 & 255, u + q, v + j, tex, raw, semi, false, cx, cy); }; draw(); sides(draw); side_flat = false; }
-    else if (c >= 0x80 && c < 0xa0) { int w = ((f[3] - 1) & 1023) + 1, h = ((f[3] >> 16) - 1 & 1023) + 1; if (gpu_sink) gpu_sink->before_write();
+    else if (c >= 0x80 && c < 0xa0) { int w = ((f[3] - 1) & 1023) + 1, h = (((f[3] >> 16) - 1) & 1023) + 1; if (gpu_sink) gpu_sink->before_write();
         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { u16 s = V(f[1] + i, (f[1] >> 16) + j); u16 &d = V(f[2] + i, (f[2] >> 16) + j); if (!(chkm && d & 0x8000)) d = s | (setm ? 0x8000 : 0); } if (gpu_sink) gpu_sink->after_write(f[2] & 1023, f[2] >> 16 & 1023, w, h); }
-    else if (c >= 0xa0 && c < 0xe0) { up_x = f[1] & 1023; up_y = f[1] >> 16 & 1023; up_w = ((f[2] - 1) & 1023) + 1; up_h = ((f[2] >> 16) - 1 & 1023) + 1; up_i = dn_i = 0; if (trace_io) fprintf(stderr, "gpu: image %02x %d,%d %dx%d\n", c, up_x, up_y, up_w, up_h); if (c < 0xc0) { up = true; if (gpu_sink) gpu_sink->before_write(); } else dn = true; }
+    else if (c >= 0xa0 && c < 0xe0) { up_x = f[1] & 1023; up_y = f[1] >> 16 & 1023; up_w = ((f[2] - 1) & 1023) + 1; up_h = (((f[2] >> 16) - 1) & 1023) + 1; up_i = dn_i = 0; if (trace_io) fprintf(stderr, "gpu: image %02x %d,%d %dx%d\n", c, up_x, up_y, up_w, up_h); if (c < 0xc0) { up = true; if (gpu_sink) gpu_sink->before_write(); } else dn = true; }
     else switch (c) { case 0xe1: tpage(f[0]); break;
         case 0xe2: tww = 255 & ~((f[0] & 31) << 3); twh = 255 & ~((f[0] >> 5 & 31) << 3); twx = (f[0] >> 10 & 31) << 3; twy = (f[0] >> 15 & 31) << 3; break;
         case 0xe3: ax1 = f[0] & 1023; ay1 = f[0] >> 12 & 1023; if (gpu_sink) gpu_sink->clip(ax1, ay1, ax2, ay2); break; case 0xe4: ax2 = f[0] & 1023; ay2 = f[0] >> 12 & 1023; if (gpu_sink) gpu_sink->clip(ax1, ay1, ax2, ay2); break;
@@ -236,7 +241,7 @@ u32 gpu_read() {
 }
 u32 gpu_status() { u32 s = (stat_ & ~0x08000000) | 0x14000000 | (dn ? 0x08000000 : 0); int d = s >> 29 & 3; s &= ~0x02000000; if (d == 1 || d == 2 || (d == 3 && dn)) s |= 0x02000000; return s; }
 void gpu_vblank() {
-    stat_ ^= 0x80000000; if (!gpu_wide) return; Display s = gpu_display();
+    stat_ ^= 0x80000000; scene_vblank(); if (!gpu_wide) return; Display s = gpu_display();
     if (s.w != 320 || s.y || s.x % 320 || s.x >= 640) side_target = 0; else if (++side_quiet >= 8) side_judge(s.x / 320);   // no page flips: one-buffer screen
     float d = side_target - gpu_side_level; gpu_side_level += std::clamp(d, -.1f, .1f); }
 void gpu_gp1(u32 v) {
